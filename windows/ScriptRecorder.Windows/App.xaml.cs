@@ -66,8 +66,8 @@ namespace ScriptRecorder
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     ScriptWindow.ShowShared();
-                    RecordingPill.Shared.ShowPill();
-                    new WelcomeWindow().Show();
+                    if (args.Contains("--welcome")) new WelcomeWindow().Show();
+                    else RecordingPill.Shared.ShowPill();
                 }), DispatcherPriority.ApplicationIdle);
                 return;
             }

@@ -46,9 +46,10 @@ namespace ScriptRecorder
 
         private void PlaceAtTop()
         {
+            // Right side, so it doesn't cover the script under the camera (top center).
             var work = SystemParameters.WorkArea;
-            Left = work.Left + (work.Width - ActualWidth) / 2;
-            Top = work.Top + 40;
+            Left = work.Right - ActualWidth - 16;
+            Top = work.Top + Math.Max(16, (work.Height - ActualHeight) / 3);
         }
 
         /// <summary>Turns a ToggleButton into an icon + title + detail chip bound to a setting.</summary>

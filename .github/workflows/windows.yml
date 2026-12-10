@@ -51,20 +51,24 @@ jobs:
           if (-not $p.WaitForExit(15000)) { Write-Error "The app did not quit within 15 seconds."; Stop-Process $p -Force; exit 1 }
           Write-Host "Quit cleanly with code $($p.ExitCode)."
 
-      - name: Screenshot of the app
+      - name: Screenshots of the app
         continue-on-error: true
         run: |
           $env:SCRIPTRECORDER_SHOTS = "1"
-          $p = Start-Process windows/ScriptRecorder.Windows/bin/x64/Release/ScriptRecorder.exe -ArgumentList "--demo" -PassThru
-          Start-Sleep -Seconds 10
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           New-Item -ItemType Directory -Force build/shots | Out-Null
-          $bmp.Save("build/shots/windows-app.png", [System.Drawing.Imaging.ImageFormat]::Png)
-          $null = $p.CloseMainWindow(); $null = $p.WaitForExit(15000)
+          function Shot($name, $arguments) {
+            $p = Start-Process windows/ScriptRecorder.Windows/bin/x64/Release/ScriptRecorder.exe -ArgumentList $arguments -PassThru
+            Start-Sleep -Seconds 10
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("build/shots/$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $null = $p.CloseMainWindow(); $null = $p.WaitForExit(15000)
+          }
+          Shot "windows-app" @("--demo")
+          Shot "windows-welcome" @("--demo", "--welcome")
 
       - uses: actions/upload-artifact@v4
         with:
