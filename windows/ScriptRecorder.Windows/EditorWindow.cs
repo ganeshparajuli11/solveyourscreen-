@@ -42,6 +42,7 @@ namespace ScriptRecorder
         {
             Title = "Script & Notes — Script Recorder";
             Width = 760; Height = 600; MinWidth = 520; MinHeight = 380;
+            Topmost = true; // above the main window, which also stays on top
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = (Brush)Application.Current.FindResource("Bg");
             Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/AppIcon.ico"));
