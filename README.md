@@ -4,7 +4,7 @@
 
 **Download:** [ScriptRecorder.dmg](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest/download/ScriptRecorder.dmg) (latest version, from the [Releases page](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest)). Requires macOS 15 or newer. Free and open source (MIT).
 
-**Windows:** [ScriptRecorder-Windows-Setup.exe](https://github.com/ganeshparajuli11/solveyourscreen-/releases/download/win-1.0/ScriptRecorder-Windows-Setup.exe) (installer) or [portable zip](https://github.com/ganeshparajuli11/solveyourscreen-/releases/download/win-1.0/ScriptRecorder-Windows-Portable.zip). Windows 10 (version 2004 or newer) or Windows 11, 64-bit. See [Windows](#windows) below.
+**Windows:** [ScriptRecorder-Windows-Setup.exe](https://github.com/ganeshparajuli11/solveyourscreen-/releases/download/win-1.1/ScriptRecorder-Windows-Setup.exe) (installer) or [portable zip](https://github.com/ganeshparajuli11/solveyourscreen-/releases/download/win-1.1/ScriptRecorder-Windows-Portable.zip). Windows 10 (version 2004 or newer) or Windows 11, 64-bit. See [Windows](#windows) below.
 
 A clean Mac screen recorder for demos and walkthroughs. While you record, you can read from a
 teleprompter **Script** and keep **Notes**. Neither ever appears in the video. A camera bubble
