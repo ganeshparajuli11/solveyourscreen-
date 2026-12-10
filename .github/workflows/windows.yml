@@ -79,7 +79,10 @@ jobs:
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("build/shots/$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
             $null = $p.CloseMainWindow(); $null = $p.WaitForExit(15000)
+            Get-Process ScriptRecorder -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 1
           }
+          Get-Process ScriptRecorder -ErrorAction SilentlyContinue | Stop-Process -Force
           Shot "windows-app" @("--demo")
           Shot "windows-welcome" @("--demo", "--welcome")
           Shot "windows-editor" @("--demo", "--editor")
