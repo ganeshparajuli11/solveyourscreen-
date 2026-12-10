@@ -15,7 +15,7 @@
     <AssemblyName>ScriptRecorder</AssemblyName>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>Script Recorder</Product>
     <Company>Script Recorder contributors</Company>
     <Copyright>Copyright (c) 2026 ganeshparajuli11 and contributors (MIT)</Copyright>

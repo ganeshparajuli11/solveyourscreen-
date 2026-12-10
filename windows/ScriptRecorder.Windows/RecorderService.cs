@@ -157,6 +157,7 @@ namespace ScriptRecorder
                 Directory.CreateDirectory(s.SaveFolder);
                 var path = Path.Combine(s.SaveFolder, $"Recording {DateTime.Now:yyyy-MM-dd 'at' HH.mm.ss}.mp4");
 
+                var audio = AudioSources(s);
                 var options = new RecorderOptions
                 {
                     SourceOptions = new SourceOptions { RecordingSources = new List<RecordingSourceBase> { source } },
@@ -168,10 +169,10 @@ namespace ScriptRecorder
                     },
                     AudioOptions = new AudioOptions
                     {
-                        IsAudioEnabled = s.Microphone || s.ComputerAudio,
+                        IsAudioEnabled = audio.Count > 0,
                         Bitrate = AudioBitrate.bitrate_192kbps,
                         Channels = AudioChannels.Stereo,
-                        AudioSources = AudioSources(s),
+                        AudioSources = audio,
                     },
                     VideoEncoderOptions = new VideoEncoderOptions
                     {
@@ -213,6 +214,7 @@ namespace ScriptRecorder
                         Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
                         {
                             Error = "Recording stopped: " + t.Exception?.InnerException?.Message;
+                            Log("Recording failed", t.Exception);
                             Cleanup();
                         }));
                     }
@@ -221,6 +223,7 @@ namespace ScriptRecorder
             catch (Exception ex)
             {
                 Error = "Couldn't start recording: " + ex.Message;
+                Log("Start failed", ex);
                 Cleanup();
             }
             finally
@@ -270,6 +273,7 @@ namespace ScriptRecorder
             catch (Exception ex)
             {
                 Error = "Problem while stopping: " + ex.Message;
+                Log("Stop failed", ex);
             }
             finally
             {
@@ -328,22 +332,38 @@ namespace ScriptRecorder
                     var y = Math.Max(monitor.Top, a.Y);
                     var w = Even(Math.Min(a.Right, monitor.Right) - x);
                     var h = Even(Math.Min(a.Bottom, monitor.Bottom) - y);
-                    var source = new DisplayRecordingSource(device)
-                    {
-                        IsCursorCaptureEnabled = s.ShowCursor,
-                        IsBorderRequired = false,
-                        SourceRect = new ScreenRect(x - monitor.Left, y - monitor.Top, w, h),
-                    };
+                    var source = Display(device);
+                    source.IsCursorCaptureEnabled = s.ShowCursor;
+                    source.IsBorderRequired = false;
+                    source.SourceRect = new ScreenRect(x - monitor.Left, y - monitor.Top, w, h);
                     return (source, new Rect(x, y, w, h));
                 }
                 default:
                 {
                     Native.GetCursorPos(out var pt);
                     var (device, monitor, _) = Native.MonitorAt(pt.X, pt.Y);
-                    var source = new DisplayRecordingSource(device) { IsCursorCaptureEnabled = s.ShowCursor, IsBorderRequired = false };
+                    var source = Display(device);
+                    source.IsCursorCaptureEnabled = s.ShowCursor;
+                    source.IsBorderRequired = false;
                     return (source, monitor);
                 }
             }
+        }
+
+        /// <summary>A screen by its device name, or the main screen if Windows gave no name.</summary>
+        private static DisplayRecordingSource Display(string device) =>
+            string.IsNullOrEmpty(device) ? DisplayRecordingSource.MainMonitor : new DisplayRecordingSource(device);
+
+        /// <summary>Writes problems to %LOCALAPPDATA%\ScriptRecorder\log.txt for bug reports.</summary>
+        internal static void Log(string what, Exception ex = null)
+        {
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScriptRecorder");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "log.txt"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {what}{(ex == null ? "" : Environment.NewLine + ex)}{Environment.NewLine}");
+            }
+            catch { }
         }
 
         private static double Even(double v) => Math.Max(2, Math.Floor(v / 2) * 2);
@@ -361,12 +381,32 @@ namespace ScriptRecorder
             return new ScreenSize(Even(w), Even(h));
         }
 
-        private static List<AudioSourceBase> AudioSources(Settings s)
+        /// <summary>
+        /// The default microphone and speakers. An audio source must name a real device:
+        /// one without a device name makes the recorder fail with "NULLPTR is not supported".
+        /// A device that isn't there is left out, so the video still records.
+        /// </summary>
+        internal static List<AudioSourceBase> AudioSources(bool microphone, bool computerAudio)
         {
             var list = new List<AudioSourceBase>();
-            if (s.Microphone) list.Add(new CaptureAudioSource { IsAudioCaptureEnabled = true });
-            if (s.ComputerAudio) list.Add(new LoopbackAudioSource { IsAudioCaptureEnabled = true });
+            if (microphone)
+            {
+                var mic = SafeDefault(() => CaptureAudioSource.Default);
+                if (mic != null && !string.IsNullOrEmpty(mic.DeviceName)) { mic.IsAudioCaptureEnabled = true; list.Add(mic); }
+            }
+            if (computerAudio)
+            {
+                var speakers = SafeDefault(() => LoopbackAudioSource.Default);
+                if (speakers != null && !string.IsNullOrEmpty(speakers.DeviceName)) { speakers.IsAudioCaptureEnabled = true; list.Add(speakers); }
+            }
             return list;
+        }
+
+        private static List<AudioSourceBase> AudioSources(Settings s) => AudioSources(s.Microphone, s.ComputerAudio);
+
+        private static T SafeDefault<T>(Func<T> get) where T : class
+        {
+            try { return get(); } catch { return null; }
         }
 
         /// <summary>
@@ -398,11 +438,14 @@ namespace ScriptRecorder
         {
             var done = new System.Threading.ManualResetEventSlim();
             string error = null;
+            var selfAudio = AudioSources(true, true);
+            Console.WriteLine($"Self-test audio sources: {selfAudio.Count}");
             var options = new RecorderOptions
             {
                 SourceOptions = new SourceOptions { RecordingSources = new List<RecordingSourceBase> { DisplayRecordingSource.MainMonitor } },
                 OutputOptions = new OutputOptions { RecorderMode = RecorderMode.Video },
-                AudioOptions = new AudioOptions { IsAudioEnabled = false },
+                // Same audio code as a real recording (devices that aren't there are left out).
+                AudioOptions = new AudioOptions { IsAudioEnabled = selfAudio.Count > 0, AudioSources = selfAudio },
                 VideoEncoderOptions = new VideoEncoderOptions
                 {
                     Encoder = new H264VideoEncoder { BitrateMode = H264BitrateControlMode.Quality, EncoderProfile = H264Profile.High },
