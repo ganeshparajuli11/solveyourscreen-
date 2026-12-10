@@ -95,7 +95,7 @@ jobs:
 
       - name: Check the installer installs and uninstalls
         run: |
-          $setup = (Resolve-Path build/windows/ScriptRecorder-Setup.exe).Path
+          $setup = (Resolve-Path build/windows/ScriptRecorder-Windows-Setup.exe).Path
           Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
           $exe = "$env:LOCALAPPDATA\Programs\Script Recorder\ScriptRecorder.exe"
           if (-not (Test-Path $exe)) { Write-Error "Not installed"; exit 1 }

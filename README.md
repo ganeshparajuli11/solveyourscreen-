@@ -4,6 +4,8 @@
 
 **Download:** [ScriptRecorder.dmg](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest/download/ScriptRecorder.dmg) (latest version, from the [Releases page](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest)). Requires macOS 15 or newer. Free and open source (MIT).
 
+**Windows:** [ScriptRecorder-Windows-Setup.exe](https://github.com/ganeshparajuli11/solveyourscreen-/releases/download/win-1.0/ScriptRecorder-Windows-Setup.exe) (installer) or [portable zip](https://github.com/ganeshparajuli11/solveyourscreen-/releases/download/win-1.0/ScriptRecorder-Windows-Portable.zip). Windows 10 (version 2004 or newer) or Windows 11, 64-bit. See [Windows](#windows) below.
+
 A clean Mac screen recorder for demos and walkthroughs. While you record, you can read from a
 teleprompter **Script** and keep **Notes**. Neither ever appears in the video. A camera bubble
 and eye tracking help you keep eye contact with your viewers.
@@ -143,6 +145,32 @@ warning-free download:
 - Eye tracking estimates gaze from head angle and pupil position with a normal webcam. It's
   good at "looking at the top of the screen vs. looking away", not pixel-precise gaze.
   Glasses that reflect light, and dim rooms, reduce accuracy. Calibrating helps.
+
+## Windows
+
+Script Recorder for Windows (1.0) is in [`windows/`](windows). It has the same idea and most features:
+
+- Record the **entire screen**, **one window** or an **area** (three big tiles, a window list with icons).
+- **Script** (teleprompter under your webcam) and **Notes**, never in the video. Windows hides them
+  from every screen capture itself (`SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`).
+- **Round camera bubble** that *is* in the video. Drag it; right-click for size.
+- Microphone and computer audio, **pause/resume**, 3-2-1 countdown, a small pill with timer/Pause/Stop,
+  **Ctrl+Shift+R** from anywhere, a tray icon, and a welcome guide.
+- Hardware-encoded H.264 `.mp4`, 60 or 30 fps, 1080p or full resolution, saved to `Videos\Script Recorder`.
+- Closing the window (or Quit in the tray) always quits; a running recording is saved first.
+
+Not on Windows yet: eye tracking (gaze-aware pacing).
+
+**Install:** run `ScriptRecorder-Windows-Setup.exe` (installs for your user only, no admin needed) or unzip the
+portable version and run `ScriptRecorder.exe`. The app isn't code-signed yet, so Windows SmartScreen may
+say "Windows protected your PC": click **More info → Run anyway**.
+
+**Build:** `dotnet build windows/ScriptRecorder.Windows/ScriptRecorder.Windows.csproj -c Release -p:Platform=x64`
+(works on Windows, and also compiles on a Mac or Linux with the .NET SDK). The
+[GitHub workflow](.github/workflows/windows.yml) builds it on Windows, records a test video, checks
+that it launches and quits, and makes the installer (Inno Setup) and portable zip. It uses
+[ScreenRecorderLib](https://github.com/sskodje/ScreenRecorderLib) (MIT) for capture and encoding and
+[FlashCap](https://github.com/kekyo/FlashCap) (Apache-2.0) for the camera preview.
 
 ## Privacy
 

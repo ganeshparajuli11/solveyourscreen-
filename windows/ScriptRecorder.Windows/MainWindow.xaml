@@ -133,7 +133,7 @@
                 <ToggleButton x:Name="CameraOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE714;|Camera|Bubble in the video" />
                 <ToggleButton x:Name="MicOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE720;|Microphone|Your voice" />
                 <ToggleButton x:Name="AudioOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE767;|Computer audio|Sounds from apps" />
-                <ToggleButton x:Name="ScriptOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE8E4;|Script|Teleprompter, never in the video" />
+                <ToggleButton x:Name="ScriptOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE8E4;|Script|Never in the video" />
                 <ToggleButton x:Name="CountdownOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE916;|Countdown|3-2-1 before recording" />
                 <ToggleButton x:Name="CursorOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE962;|Mouse pointer|Show it in the video" />
             </UniformGrid>
