@@ -5,15 +5,40 @@ import AppKit
 struct ScriptRecorderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var recorder = Recorder()
-    @StateObject private var store = TextStore.shared
+    @StateObject private var settings = AppSettings.shared
+    @StateObject private var camera = CameraController.shared
 
     var body: some Scene {
         Window("Script Recorder", id: "main") {
-            ControlView()
+            ControlBarView()
                 .environmentObject(recorder)
-                .environmentObject(store)
+                .environmentObject(settings)
+                .environmentObject(camera)
         }
+        .windowStyle(.plain)
+        .windowBackgroundDragBehavior(.enabled)
         .windowResizability(.contentSize)
+        .defaultPosition(.top)
+        .commands {
+            CommandMenu("Record") {
+                Button(recorder.isRecording ? "Stop Recording" : (recorder.isCountingDown ? "Cancel Countdown" : "Start Recording")) {
+                    Task { await recorder.toggle() }
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                Divider()
+                Button("Show Script") { PanelController.shared.showScript() }
+                Button("Place Script Under Camera") { PanelController.shared.placeScriptUnderCamera() }
+                Button("Show Notes") { PanelController.shared.showNotes() }
+                Divider()
+                Toggle("Camera Bubble", isOn: $settings.cameraEnabled)
+                Toggle("Eye Tracking", isOn: $settings.eyeTrackingEnabled)
+                Button("Calibrate Eye Tracking…") { Calibration.shared.begin() }
+            }
+        }
+
+        Settings {
+            SettingsView()
+        }
 
         MenuBarExtra {
             MenuBarContent()
@@ -32,6 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
+        MainActor.assumeIsolated {
+            CameraController.shared.start()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -50,14 +78,15 @@ struct MenuBarContent: View {
             Button("Start Recording") { Task { await recorder.start() } }
         }
         Divider()
-        Button("Show Script") { PanelController.shared.showScript() }
-        Button("Place Script Under Camera") { PanelController.shared.placeScriptUnderCamera() }
-        Button("Show Notes") { PanelController.shared.showNotes() }
-        Button("Open Controls") {
+        Button("Show Control Bar") {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
+        Button("Show Script") { PanelController.shared.showScript() }
+        Button("Place Script Under Camera") { PanelController.shared.placeScriptUnderCamera() }
+        Button("Show Notes") { PanelController.shared.showNotes() }
         Divider()
+        SettingsLink { Text("Settings…") }
         Button("Quit Script Recorder") { NSApp.terminate(nil) }
     }
 }

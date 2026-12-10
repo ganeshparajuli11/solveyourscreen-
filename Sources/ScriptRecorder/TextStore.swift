@@ -24,8 +24,8 @@ final class TextStore: ObservableObject {
         notes = defaults.string(forKey: "notes") ?? ""
         fontSize = defaults.object(forKey: "fontSize") as? Double ?? 30
         speed = defaults.object(forKey: "speed") as? Double ?? 40
-        autoScrollOnRecord = defaults.object(forKey: "autoScrollOnRecord") as? Bool ?? true
-        placeUnderCameraOnOpen = defaults.object(forKey: "placeUnderCameraOnOpen") as? Bool ?? true
+        autoScrollOnRecord = defaults.object(forKey: "autoScrollOnRecord") == nil ? true : defaults.bool(forKey: "autoScrollOnRecord")
+        placeUnderCameraOnOpen = defaults.object(forKey: "placeUnderCameraOnOpen") == nil ? true : defaults.bool(forKey: "placeUnderCameraOnOpen")
     }
 
     static let sampleScript = """

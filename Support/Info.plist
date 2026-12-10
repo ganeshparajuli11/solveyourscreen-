@@ -13,9 +13,11 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1</string>
+    <string>2.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSApplicationCategoryType</key>
@@ -24,5 +26,9 @@
     <true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>Script Recorder uses the microphone so your voice is included in recordings.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Script Recorder uses the camera for the camera bubble in your recordings and, if you turn it on, for eye tracking. Camera images stay on your Mac.</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026</string>
 </dict>
 </plist>

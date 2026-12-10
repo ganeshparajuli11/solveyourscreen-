@@ -14,9 +14,10 @@ final class PanelController {
     func showScript() {
         if scriptPanel == nil {
             let panel = makePanel(
-                title: "Script (not recorded)",
-                size: NSSize(width: 560, height: 260),
-                content: ScriptView(store: TextStore.shared)
+                title: "Script",
+                size: NSSize(width: 580, height: 260),
+                content: ScriptView(store: TextStore.shared),
+                dark: true
             )
             scriptPanel = panel
             if TextStore.shared.placeUnderCameraOnOpen {
@@ -32,7 +33,7 @@ final class PanelController {
     func showNotes() {
         if notesPanel == nil {
             let panel = makePanel(
-                title: "Notes (not recorded)",
+                title: "Notes · never recorded",
                 size: NSSize(width: 320, height: 420),
                 content: NotesView(store: TextStore.shared)
             )
@@ -73,14 +74,26 @@ final class PanelController {
         } ?? NSScreen.main
     }
 
-    private func makePanel<V: View>(title: String, size: NSSize, content: V) -> NSPanel {
+    private func makePanel<V: View>(title: String, size: NSSize, content: V, dark: Bool = false) -> NSPanel {
+        var style: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable]
+        if dark { style.insert(.fullSizeContentView) }
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            styleMask: style,
             backing: .buffered,
             defer: false
         )
         panel.title = title
+        if dark {
+            // Minimal teleprompter look: no visible title bar, just the close button.
+            panel.titleVisibility = .hidden
+            panel.titlebarAppearsTransparent = true
+            panel.appearance = NSAppearance(named: .darkAqua)
+            panel.backgroundColor = .black
+            panel.isMovableByWindowBackground = false
+            panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
+            panel.standardWindowButton(.zoomButton)?.isHidden = true
+        }
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
