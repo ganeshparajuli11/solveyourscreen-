@@ -363,6 +363,7 @@ namespace ScriptRecorder
             if (_w == null || _testPattern) return;
             _w.Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (_testPattern) return;
                 _message.Text = text ?? "";
                 _image.Visibility = text == null ? Visibility.Visible : Visibility.Collapsed;
             }));
