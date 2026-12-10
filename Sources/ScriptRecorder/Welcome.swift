@@ -203,16 +203,16 @@ private struct PermissionRow: View {
 private struct ScriptStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            StepHeader(number: 2, title: "Write your script",
-                       subtitle: "Paste what you want to say. It scrolls like a teleprompter right under your camera, so you keep eye contact, and it never appears in the video.")
+            StepHeader(number: 2, title: "Write your script and notes",
+                       subtitle: "Write, paste or open a .txt of what you want to say, and add notes like the steps to show. While you record, the script scrolls like a teleprompter right under your camera. Neither ever appears in the video.")
             HStack(spacing: 12) {
-                Tip(icon: "text.alignleft", text: "Click Edit in the script panel to write or paste")
+                Tip(icon: "square.and.pencil", text: "Click Edit Script & Notes in the main window. It saves automatically")
                 Tip(icon: "eye", text: "Turn on Eye tracking: the script waits while you look away")
             }
             Button {
-                PanelController.shared.showScript()
+                EditorWindow.show()
             } label: {
-                Label("Open the Script", systemImage: "arrow.up.forward.app")
+                Label("Edit Script & Notes", systemImage: "square.and.pencil")
             }
             .controlSize(.large)
         }

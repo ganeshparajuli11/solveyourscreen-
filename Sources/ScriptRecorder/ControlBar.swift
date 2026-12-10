@@ -36,6 +36,8 @@ struct ControlBarView: View {
                 }
             }
 
+            EditTextButton(store: TextStore.shared)
+
             StartButton(isCountingDown: recorder.isCountingDown, busy: recorder.isBusy) {
                 Task { await recorder.toggle() }
             }
@@ -330,6 +332,46 @@ struct OptionToggle: View {
     }
 }
 
+/// Opens the Script & Notes window, so you can write before recording.
+struct EditTextButton: View {
+    @ObservedObject var store: TextStore
+    @State private var hovering = false
+
+    private var summary: String {
+        let n = store.script.split(whereSeparator: { $0.isWhitespace }).count
+        return n == 0 ? "Empty" : "\(n.formatted()) words"
+    }
+
+    var body: some View {
+        Button { EditorWindow.show() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "square.and.pencil")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                Text("Edit Script & Notes")
+                    .font(.body.weight(.semibold))
+                Spacer()
+                Text(summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.primary.opacity(hovering ? 0.10 : 0.06))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Write, paste or open your script and notes, and rehearse with the teleprompter")
+    }
+}
+
 struct StartButton: View {
     let isCountingDown: Bool
     let busy: Bool
@@ -378,6 +420,7 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu {
+            Button("Edit Script & Notes…") { EditorWindow.show() }
             Button("Show Script") { PanelController.shared.showScript() }
             Button("Place Script Under Camera") { PanelController.shared.placeScriptUnderCamera() }
             Button("Show Notes") { PanelController.shared.showNotes() }

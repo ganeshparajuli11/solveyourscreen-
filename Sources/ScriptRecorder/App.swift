@@ -32,6 +32,8 @@ struct ScriptRecorderApp: App {
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 Divider()
+                Button("Edit Script & Notes…") { EditorWindow.show() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Show Script") { PanelController.shared.showScript() }
                 Button("Place Script Under Camera") { PanelController.shared.placeScriptUnderCamera() }
                 Button("Show Notes") { PanelController.shared.showNotes() }
@@ -150,6 +152,7 @@ struct MenuBarContent: View {
             if ControlWindow.isAvailable { ControlWindow.show() } else { openWindow(id: "main") }
             NSApp.activate(ignoringOtherApps: true)
         }
+        Button("Edit Script & Notes…") { EditorWindow.show() }
         Button("Show Script") { PanelController.shared.showScript() }
         Button("Place Script Under Camera") { PanelController.shared.placeScriptUnderCamera() }
         Button("Show Notes") { PanelController.shared.showNotes() }
