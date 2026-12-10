@@ -352,7 +352,15 @@ namespace ScriptRecorder
             var c = At(size / 2, size / 2);
             var left = At(size / 4, size / 2);
             var right = At(size * 3 / 4, size / 2);
-            var report = $"size {size}; centre BGR {c.b},{c.g},{c.r}; left blue {left.b}; right blue {right.b}";
+            var src = _image.Source as BitmapSource;
+            var report = $"size {size}; centre BGR {c.b},{c.g},{c.r}; left blue {left.b}; right blue {right.b}; image {_image.ActualWidth:0}x{_image.ActualHeight:0} {_image.Visibility}; source {(src == null ? "none" : src.PixelWidth + "x" + src.PixelHeight)}; message '{_message.Text}'";
+            try
+            {
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using (var f = File.Create(Path.Combine(Path.GetTempPath(), "ScriptRecorder-camera-test.png"))) enc.Save(f);
+            }
+            catch { }
             if (c.g < 100) return "FAIL centre is dark: " + report;
             if (left.b <= right.b) return "FAIL picture is not mirrored: " + report;
             return "PASS " + report;

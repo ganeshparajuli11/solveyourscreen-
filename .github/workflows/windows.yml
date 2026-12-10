@@ -64,6 +64,7 @@ jobs:
           if (-not $result.StartsWith("PASS")) { exit 1 }
 
       - name: Screenshots of the app
+        if: always()
         continue-on-error: true
         run: |
           $env:SCRIPTRECORDER_SHOTS = "1"
@@ -83,8 +84,10 @@ jobs:
           Shot "windows-welcome" @("--demo", "--welcome")
           Shot "windows-editor" @("--demo", "--editor")
           Shot "windows-camera-test" @("--demo", "--camera-test")
+          Copy-Item (Join-Path $env:TEMP "ScriptRecorder-camera-test.png") build/shots/ -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: screenshots
           path: build/shots/*
