@@ -29,7 +29,8 @@ namespace ScriptRecorder
         public static CameraBubble Shared { get; } = new CameraBubble();
 
         private Window _w;
-        private Image _image;
+        private Rectangle _image;
+        private ImageBrush _brush;
         private TextBlock _message;
         private int _frameBusy;
         private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
@@ -73,7 +74,11 @@ namespace ScriptRecorder
             _w = WindowPixels.Bare();
             _w.Width = _w.Height = DipSize;
 
-            _image = new Image { Stretch = Stretch.UniformToFill, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(-1, 1) }; // mirrored, like a mirror
+            // The picture is painted with a brush: it fills the circle, stays centred and is mirrored
+            // around the middle. (An Image wider than the circle was clipped to its left part first
+            // and then mirrored away, leaving only a thin sliver at the right edge.)
+            _brush = new ImageBrush { Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center, RelativeTransform = new ScaleTransform(-1, 1, 0.5, 0.5) };
+            _image = new Rectangle { Fill = _brush };
             _message = new TextBlock
             {
                 Foreground = Brushes.White, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
@@ -307,7 +312,7 @@ namespace ScriptRecorder
             if (_bitmap == null || _bitmap.PixelWidth != width || _bitmap.PixelHeight != height)
             {
                 _bitmap = new WriteableBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
-                _image.Source = _bitmap;
+                _brush.ImageSource = _bitmap;
             }
             _bitmap.WritePixels(new Int32Rect(0, 0, width, height), bgra, stride, 0);
             if (_image.Visibility != Visibility.Visible) { _message.Text = ""; _image.Visibility = Visibility.Visible; }
@@ -352,7 +357,7 @@ namespace ScriptRecorder
             var c = At(size / 2, size / 2);
             var left = At(size / 4, size / 2);
             var right = At(size * 3 / 4, size / 2);
-            var src = _image.Source as BitmapSource;
+            var src = _brush.ImageSource as BitmapSource;
             var report = $"size {size}; centre BGR {c.b},{c.g},{c.r}; left blue {left.b}; right blue {right.b}; image {_image.ActualWidth:0}x{_image.ActualHeight:0} {_image.Visibility}; source {(src == null ? "none" : src.PixelWidth + "x" + src.PixelHeight)}; message '{_message.Text}'";
             try
             {
