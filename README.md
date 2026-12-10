@@ -1,6 +1,8 @@
 # Script Recorder (solveyourscreen)
 
-**Download:** get `ScriptRecorder-2.1.dmg` from the [Releases page](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest). Requires macOS 15 or newer. Free and open source (MIT).
+**Website:** https://ganeshparajuli11.github.io/solveyourscreen-/
+
+**Download:** [ScriptRecorder.dmg](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest/download/ScriptRecorder.dmg) (latest version, from the [Releases page](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest)). Requires macOS 15 or newer. Free and open source (MIT).
 
 A clean Mac screen recorder for demos and walkthroughs. While you record, you can read from a
 teleprompter **Script** and keep **Notes**. Neither ever appears in the video. A camera bubble
@@ -8,7 +10,15 @@ and eye tracking help you keep eye contact with your viewers.
 
 ## Features
 
-- **Record a display, a window, or an area** you drag out, with a compact floating control bar.
+- **Record your entire screen, one window, or an area** you drag out. Pick it from three big
+  tiles; windows are shown as a list with app icons. Clear labeled switches for Camera,
+  Microphone, Computer audio, Eye tracking, Script and Countdown.
+- **Pause and resume**: while recording, a small pill (never recorded) shows the timer with
+  Pause, Stop and Script buttons. Paused parts are left out and everything is saved as one video.
+- **Quits cleanly**: ⌘Q, Dock → Quit and the menu bar icon always work. If you quit while
+  recording, the video is saved first. The × button only hides the window; click the Dock icon
+  to bring it back.
+- **Welcome guide** on first launch (permissions → script → record), also in Help.
 - **Camera bubble** (like Loom): your front camera in a circle or rounded rectangle, small,
   medium or large. Drag it anywhere. Right-click it to change shape or size. It **is** in the
   video. When recording starts, it moves inside the recorded area if it was outside.
@@ -31,12 +41,12 @@ and eye tracking help you keep eye contact with your viewers.
 - **After saving**, a small toast offers *Show in Finder*, *Copy* (the file, ready to paste) and *Open*.
 - Shortcuts: **⇧⌘R** starts or stops (or cancels the countdown), **⌘,** opens Settings, and a
   menu bar icon is always there.
-- Videos are H.264 `.mov` at full resolution, up to 60 fps, saved to `Movies/Script Recorder/`
-  (you can change the folder in Settings).
+- Videos are `.mov`, hardware-encoded H.264 (or HEVC for half the size), 60 or 30 fps, 1080p or
+  full resolution, saved to `Movies/Script Recorder/` (change all of this in Settings).
 
 ## Install (from the DMG)
 
-1. Open `ScriptRecorder-2.1.dmg` and drag **Script Recorder** onto **Applications**
+1. Open `ScriptRecorder.dmg` and drag **Script Recorder** onto **Applications**
    (replace the old copy if asked).
 2. The first time only, right-click the app in Applications, choose **Open**, then **Open**.
    (The app isn't notarized by Apple yet. If macOS still blocks it, go to System Settings →

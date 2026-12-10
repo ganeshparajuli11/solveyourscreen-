@@ -28,6 +28,17 @@ private struct GeneralSettings: View {
             Section("Recording") {
                 Toggle("3-2-1 countdown before recording", isOn: $settings.countdownEnabled)
                 Toggle("Show the mouse pointer in the video", isOn: $settings.showCursor)
+                Toggle("Open the script when recording starts", isOn: $settings.showScriptWhileRecording)
+            }
+            Section("Quality") {
+                Picker("Frame rate", selection: $settings.frameRate) {
+                    Text("30 fps (smaller files)").tag(30)
+                    Text("60 fps (smooth)").tag(60)
+                }
+                Picker("Size", selection: $settings.resolution) {
+                    ForEach(VideoResolution.allCases) { Text($0.label).tag($0) }
+                }
+                Toggle("HEVC (about half the file size; plays on recent Macs and phones)", isOn: $settings.useHEVC)
                 LabeledContent("Start / stop") { Text("⇧⌘R").monospaced() }
             }
             Section("Save videos to") {

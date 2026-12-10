@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 import ScreenCaptureKit
-import AVFoundation
+@preconcurrency import AVFoundation
 
 enum CaptureMode: String, CaseIterable, Identifiable {
     case display, window, area
@@ -54,9 +54,16 @@ final class Recorder: NSObject, ObservableObject {
     @Published var errorMessage: String?
     @Published var permissionProblem: PermissionProblem?
 
+    @Published private(set) var isPaused = false
+
     private var stream: SCStream?
     private var recordingOutput: SCRecordingOutput?
-    private var pendingURL: URL?
+    private var segments: [URL] = []
+    private var finalURL: URL?
+    private var savedFilter: SCContentFilter?
+    private var savedConfig: SCStreamConfiguration?
+    private var segmentFinished = false
+    private var elapsedBeforePause: TimeInterval = 0
     private let sink = SampleSink()
     private let sinkQueue = DispatchQueue(label: "ScriptRecorder.samples")
     private let regionSelector = RegionSelector()
@@ -131,7 +138,9 @@ final class Recorder: NSObject, ObservableObject {
     }
 
     /// macOS only applies a new Screen Recording permission after the app restarts.
-    func relaunch() {
+    func relaunch() { Self.relaunchApp() }
+
+    static func relaunchApp() {
         let path = Bundle.main.bundlePath
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -189,6 +198,7 @@ final class Recorder: NSObject, ObservableObject {
             return
         }
         CameraBubble.shared.snap(into: targetRect)
+        if settings.showScriptWhileRecording { PanelController.shared.showScript() }
         isBusy = false
 
         // 2. Countdown (its window belongs to this app, so it's never recorded).
@@ -206,37 +216,19 @@ final class Recorder: NSObject, ObservableObject {
             // Fresh list, so the bubble's window is found where it is now.
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let (filter, config) = try makeFilter(content)
+            applyQuality(to: config)
 
-            config.showsCursor = settings.showCursor
-            config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
-            config.queueDepth = 6
-            config.capturesAudio = settings.recordSystemAudio
-            config.excludesCurrentProcessAudio = true
-            config.captureMicrophone = settings.recordMicrophone
+            finalURL = try newRecordingURL()
+            segments = []
+            elapsedBeforePause = 0
+            try await startSegment(filter: filter, config: config)
+            savedFilter = filter
+            savedConfig = config
 
-            let url = try newRecordingURL()
-            let outputConfig = SCRecordingOutputConfiguration()
-            outputConfig.outputURL = url
-            outputConfig.outputFileType = .mov
-            outputConfig.videoCodecType = .h264
-
-            let output = SCRecordingOutput(configuration: outputConfig, delegate: self)
-            let stream = SCStream(filter: filter, configuration: config, delegate: self)
-            try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: sinkQueue)
-            if settings.recordSystemAudio {
-                try stream.addStreamOutput(sink, type: .audio, sampleHandlerQueue: sinkQueue)
-            }
-            if settings.recordMicrophone {
-                try stream.addStreamOutput(sink, type: .microphone, sampleHandlerQueue: sinkQueue)
-            }
-            try stream.addRecordingOutput(output)
-            try await stream.startCapture()
-
-            self.stream = stream
-            self.recordingOutput = output
-            self.pendingURL = url
             isRecording = true
+            isPaused = false
             recordingStartedAt = Date()
+            RecordingPill.shared.show(recorder: self)
 
             if TextStore.shared.autoScrollOnRecord {
                 TextStore.shared.isScrolling = true
@@ -248,24 +240,177 @@ final class Recorder: NSObject, ObservableObject {
         }
     }
 
-    func stop() async {
-        guard let stream, !isBusy else { return }
+    /// Pause: closes the current piece of video. Resume starts a new piece;
+    /// when you stop, the pieces are joined into one file.
+    func pause() async {
+        guard isRecording, !isPaused, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        await stopSegment()
+        if let started = recordingStartedAt { elapsedBeforePause += Date().timeIntervalSince(started) }
+        recordingStartedAt = nil
+        isPaused = true
+        TextStore.shared.isScrolling = false
+    }
+
+    func resume() async {
+        guard isRecording, isPaused, !isBusy, let filter = savedFilter, let config = savedConfig else { return }
         isBusy = true
         defer { isBusy = false }
         do {
-            try await stream.stopCapture()
+            try await startSegment(filter: filter, config: config)
+            isPaused = false
+            recordingStartedAt = Date()
+            if TextStore.shared.autoScrollOnRecord { TextStore.shared.isScrolling = true }
         } catch {
-            errorMessage = "Problem while stopping: \(error.localizedDescription)"
+            errorMessage = "Couldn't resume: \(error.localizedDescription). The part recorded so far will be saved."
+            await stop()
         }
+    }
+
+    func stop() async {
+        guard isRecording, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        if !isPaused { await stopSegment() }
+        let pieces = segments
+        let destination = finalURL
         finishUp()
+        guard let destination, !pieces.isEmpty else { return }
+        do {
+            try await Self.join(pieces, into: destination)
+            lastRecordingURL = destination
+            SavedToast.shared.show(destination)
+        } catch {
+            errorMessage = "Saving the video failed: \(error.localizedDescription). The pieces are in \(pieces[0].deletingLastPathComponent().path)."
+        }
+    }
+
+    /// Used when quitting: stops and saves, but never waits longer than `timeout`.
+    func stopForQuit(timeout: TimeInterval = 6) async {
+        guard isRecording else { return }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.stop() }
+            group.addTask { try? await Task.sleep(for: .seconds(timeout)) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    /// Seconds recorded so far, not counting pauses.
+    func elapsed(at date: Date) -> TimeInterval {
+        elapsedBeforePause + (recordingStartedAt.map { date.timeIntervalSince($0) } ?? 0)
     }
 
     private func finishUp() {
         stream = nil
         recordingOutput = nil
         isRecording = false
+        isPaused = false
         recordingStartedAt = nil
+        savedFilter = nil
+        savedConfig = nil
+        segments = []
+        finalURL = nil
         TextStore.shared.isScrolling = false
+        RecordingPill.shared.hide()
+    }
+
+    private func applyQuality(to config: SCStreamConfiguration) {
+        let fps = settings.frameRate
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        config.queueDepth = fps > 30 ? 6 : 5
+        config.showsCursor = settings.showCursor
+        config.capturesAudio = settings.recordSystemAudio
+        config.excludesCurrentProcessAudio = true
+        config.captureMicrophone = settings.recordMicrophone
+        if settings.resolution == .hd1080 {
+            // Scale down so the longer side fits 1920×1080 (smaller files, easy to share).
+            let w = CGFloat(config.width), h = CGFloat(config.height)
+            let factor = min(1, 1920 / max(w, h), 1080 / min(w, h))
+            config.width = Self.even(w * factor)
+            config.height = Self.even(h * factor)
+        }
+    }
+
+    private func startSegment(filter: SCContentFilter, config: SCStreamConfiguration) async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScriptRecorder-\(UUID().uuidString).mov")
+        let outputConfig = SCRecordingOutputConfiguration()
+        outputConfig.outputURL = url
+        outputConfig.outputFileType = .mov
+        outputConfig.videoCodecType = settings.useHEVC ? .hevc : .h264 // hardware encoders on Apple silicon
+
+        let output = SCRecordingOutput(configuration: outputConfig, delegate: self)
+        let stream = SCStream(filter: filter, configuration: config, delegate: self)
+        try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: sinkQueue)
+        if settings.recordSystemAudio {
+            try stream.addStreamOutput(sink, type: .audio, sampleHandlerQueue: sinkQueue)
+        }
+        if settings.recordMicrophone {
+            try stream.addStreamOutput(sink, type: .microphone, sampleHandlerQueue: sinkQueue)
+        }
+        try stream.addRecordingOutput(output)
+        try await stream.startCapture()
+        self.stream = stream
+        self.recordingOutput = output
+        segments.append(url)
+    }
+
+    /// Stops the current piece and waits (briefly) until its file is finished.
+    private func stopSegment() async {
+        guard let stream else { return }
+        do {
+            try await stream.stopCapture()
+        } catch {
+            errorMessage = "Problem while stopping: \(error.localizedDescription)"
+        }
+        await waitForSegmentFile()
+        self.stream = nil
+        self.recordingOutput = nil
+    }
+
+    private func waitForSegmentFile() async {
+        if segmentFinished { segmentFinished = false; return }
+        for _ in 0..<50 { // up to 5 s
+            try? await Task.sleep(for: .milliseconds(100))
+            if segmentFinished { break }
+        }
+        segmentFinished = false
+    }
+
+    /// Joins the pieces into one file (or just moves it if there's only one).
+    nonisolated static func join(_ pieces: [URL], into destination: URL) async throws {
+        let fm = FileManager.default
+        if pieces.count == 1 {
+            try fm.moveItem(at: pieces[0], to: destination)
+            return
+        }
+        let composition = AVMutableComposition()
+        var tracks: [String: AVMutableCompositionTrack] = [:]
+        var cursor = CMTime.zero
+        for url in pieces {
+            let asset = AVURLAsset(url: url)
+            let duration = try await asset.load(.duration)
+            var seen: [AVMediaType: Int] = [:]
+            for track in try await asset.load(.tracks) {
+                let type = track.mediaType
+                let index = seen[type, default: 0]
+                seen[type] = index + 1
+                let key = "\(type.rawValue)-\(index)"
+                if tracks[key] == nil {
+                    tracks[key] = composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)
+                }
+                let range = try await track.load(.timeRange)
+                try tracks[key]?.insertTimeRange(range, of: track, at: cursor)
+            }
+            cursor = CMTimeAdd(cursor, duration)
+        }
+        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
+            throw RecorderError(message: "Couldn't join the recorded pieces.")
+        }
+        try await export.export(to: destination, as: .mov)
+        for url in pieces { try? fm.removeItem(at: url) }
     }
 
     private func report(_ error: Error) {
@@ -418,8 +563,13 @@ final class Recorder: NSObject, ObservableObject {
 extension Recorder: SCStreamDelegate, SCRecordingOutputDelegate {
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
         Task { @MainActor in
+            // Save what was recorded before the error.
             self.errorMessage = "Recording stopped: \(error.localizedDescription)"
-            self.finishUp()
+            self.stream = nil
+            if self.isRecording && !self.isPaused {
+                self.isPaused = true
+                await self.stop()
+            }
         }
     }
 
@@ -430,13 +580,7 @@ extension Recorder: SCStreamDelegate, SCRecordingOutputDelegate {
     }
 
     nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
-        Task { @MainActor in
-            if let url = self.pendingURL {
-                self.lastRecordingURL = url
-                self.pendingURL = nil
-                SavedToast.shared.show(url)
-            }
-        }
+        Task { @MainActor in self.segmentFinished = true }
     }
 }
 

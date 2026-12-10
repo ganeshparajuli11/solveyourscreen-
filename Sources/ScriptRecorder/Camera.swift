@@ -132,6 +132,12 @@ final class CameraController: ObservableObject {
         CameraBubble.shared.update()
     }
 
+    /// Used when quitting: releases the camera without waiting.
+    func shutdown() {
+        generation += 1
+        stopSession()
+    }
+
     private func stopSession() {
         isRunning = false
         activeDeviceID = nil

@@ -20,7 +20,7 @@ func makeOverlayPanel(size: NSSize, clickThrough: Bool) -> NSPanel {
     panel.isReleasedWhenClosed = false
     panel.ignoresMouseEvents = clickThrough
     panel.acceptsClicks = !clickThrough
-    panel.sharingType = .none
+    panel.sharingType = AppSettings.hiddenFromCapture
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     return panel
 }

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum BubbleShape: String, CaseIterable, Identifiable {
@@ -20,6 +21,20 @@ enum BubbleSize: String, CaseIterable, Identifiable {
     }
 }
 
+enum VideoResolution: String, CaseIterable, Identifiable {
+    case hd1080, native
+    var id: String { rawValue }
+    var label: String { self == .hd1080 ? "1080p (smaller files)" : "Full resolution (sharpest)" }
+}
+
+extension AppSettings {
+    /// The app's own windows are hidden from all screen capture. For making
+    /// screenshots of the app itself: `defaults write <bundle id> allowWindowScreenshots -bool YES`.
+    nonisolated static var hiddenFromCapture: NSWindow.SharingType {
+        UserDefaults.standard.bool(forKey: "allowWindowScreenshots") ? .readOnly : .none
+    }
+}
+
 /// Preferences shared by the control bar, settings window and recorder.
 /// Saved automatically between launches.
 @MainActor
@@ -33,6 +48,12 @@ final class AppSettings: ObservableObject {
     @Published var countdownEnabled: Bool { didSet { d.set(countdownEnabled, forKey: "countdownEnabled") } }
     @Published var showCursor: Bool { didSet { d.set(showCursor, forKey: "showCursor") } }
     @Published var saveFolder: URL { didSet { d.set(saveFolder.path, forKey: "saveFolder") } }
+    @Published var frameRate: Int { didSet { d.set(frameRate, forKey: "frameRate") } }
+    @Published var resolution: VideoResolution { didSet { d.set(resolution.rawValue, forKey: "resolution") } }
+    @Published var useHEVC: Bool { didSet { d.set(useHEVC, forKey: "useHEVC") } }
+    /// Open the script panel automatically when recording starts.
+    @Published var showScriptWhileRecording: Bool { didSet { d.set(showScriptWhileRecording, forKey: "showScriptWhileRecording") } }
+    @Published var welcomeShown: Bool { didSet { d.set(welcomeShown, forKey: "welcomeShown") } }
 
     // Camera bubble
     /// Show the camera bubble (it appears in the video).
@@ -63,6 +84,12 @@ final class AppSettings: ObservableObject {
         } else {
             saveFolder = Self.defaultSaveFolder
         }
+        let fps = d.integer(forKey: "frameRate")
+        frameRate = [30, 60].contains(fps) ? fps : 60
+        resolution = VideoResolution(rawValue: d.string(forKey: "resolution") ?? "") ?? .hd1080
+        useHEVC = d.object(forKey: "useHEVC") == nil ? false : d.bool(forKey: "useHEVC")
+        showScriptWhileRecording = d.object(forKey: "showScriptWhileRecording") == nil ? true : d.bool(forKey: "showScriptWhileRecording")
+        welcomeShown = d.bool(forKey: "welcomeShown")
         cameraEnabled = d.object(forKey: "cameraEnabled") == nil ? true : d.bool(forKey: "cameraEnabled")
         cameraDeviceID = d.string(forKey: "cameraDeviceID") ?? ""
         bubbleShape = BubbleShape(rawValue: d.string(forKey: "bubbleShape") ?? "") ?? .circle

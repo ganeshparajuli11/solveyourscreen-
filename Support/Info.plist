@@ -2,33 +2,33 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>
-    <string>Script Recorder</string>
-    <key>CFBundleDisplayName</key>
-    <string>Script Recorder</string>
-    <key>CFBundleIdentifier</key>
-    <string>io.github.ganeshparajuli11.scriptrecorder</string>
-    <key>CFBundleExecutable</key>
-    <string>ScriptRecorder</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>2.1</string>
-    <key>CFBundleVersion</key>
-    <string>3</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
-    <key>LSApplicationCategoryType</key>
-    <string>public.app-category.video</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Script Recorder uses the microphone so your voice is included in recordings.</string>
-    <key>NSCameraUsageDescription</key>
-    <string>Script Recorder uses the camera for the camera bubble in your recordings and, if you turn it on, for eye tracking. Camera images stay on your Mac.</string>
-    <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026</string>
+	<key>CFBundleDisplayName</key>
+	<string>Script Recorder</string>
+	<key>CFBundleExecutable</key>
+	<string>ScriptRecorder</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.ganeshparajuli11.scriptrecorder</string>
+	<key>CFBundleName</key>
+	<string>Script Recorder</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.2</string>
+	<key>CFBundleVersion</key>
+	<string>4</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.video</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Script Recorder uses the camera for the camera bubble in your recordings and, if you turn it on, for eye tracking. Camera images stay on your Mac.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Script Recorder uses the microphone so your voice is included in recordings.</string>
 </dict>
 </plist>

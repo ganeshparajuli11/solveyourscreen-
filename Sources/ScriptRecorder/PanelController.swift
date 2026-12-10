@@ -101,7 +101,7 @@ final class PanelController {
         panel.isReleasedWhenClosed = false
         // Backup protection: ask macOS not to share this window's pixels.
         // (The main protection is that recordings exclude this app entirely.)
-        panel.sharingType = .none
+        panel.sharingType = AppSettings.hiddenFromCapture
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = NSHostingView(rootView: content)
         return panel

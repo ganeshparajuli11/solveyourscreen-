@@ -16,6 +16,7 @@ struct ScriptRecorderApp: App {
     var body: some Scene {
         Window("Script Recorder", id: "main") {
             ControlBarView()
+                .onAppear { AppDelegate.recorder = recorder }
                 .environmentObject(recorder)
                 .environmentObject(settings)
                 .environmentObject(camera)
@@ -38,6 +39,16 @@ struct ScriptRecorderApp: App {
                 Toggle("Camera Bubble", isOn: $settings.cameraEnabled)
                 Toggle("Eye Tracking", isOn: $settings.eyeTrackingEnabled)
                 Button("Calibrate Eye Tracking…") { Calibration.shared.begin() }
+            }
+            CommandGroup(replacing: .help) {
+                Button("Welcome Guide") { WelcomeController.shared.show() }
+                Button("Script Recorder Website") {
+                    NSWorkspace.shared.open(URL(string: "https://ganeshparajuli11.github.io/solveyourscreen-/")!)
+                }
+            }
+            CommandGroup(after: .windowArrangement) {
+                Button("Show Script Recorder") { ControlWindow.show() }
+                    .keyboardShortcut("0", modifiers: .command)
             }
         }
 
@@ -76,15 +87,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         d.set(true, forKey: "migratedFromLocalID")
     }
 
+    @MainActor static weak var recorder: Recorder?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
         MainActor.assumeIsolated {
             CameraController.shared.start()
+            // For screenshots of the app only: shows the recording pill without recording.
+            if UserDefaults.standard.bool(forKey: "previewRecordingPill") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if let r = AppDelegate.recorder { RecordingPill.shared.show(recorder: r) }
+                }
+            }
+            if !AppSettings.shared.welcomeShown {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { WelcomeController.shared.show() }
+            }
         }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false // keep running in the menu bar
+        false // keep running; the Dock or menu bar icon brings the window back
+    }
+
+    /// Clicking the Dock icon brings the main window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated { ControlWindow.show() }
+        return true
+    }
+
+    /// Quitting always works: a running recording is stopped and saved first
+    /// (with a time limit), the camera is released, then the app exits.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            let recorder = AppDelegate.recorder
+            guard recorder?.isRecording == true || CameraController.shared.isRunning else {
+                return .terminateNow
+            }
+            // Safety net: whatever happens, leave within 8 seconds.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { exit(0) }
+            Task { @MainActor in
+                await recorder?.stopForQuit(timeout: 6)
+                CameraController.shared.shutdown()
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
+        }
     }
 }
 
@@ -99,8 +146,8 @@ struct MenuBarContent: View {
             Button("Start Recording") { Task { await recorder.start() } }
         }
         Divider()
-        Button("Show Control Bar") {
-            openWindow(id: "main")
+        Button("Show Script Recorder") {
+            if ControlWindow.isAvailable { ControlWindow.show() } else { openWindow(id: "main") }
             NSApp.activate(ignoringOtherApps: true)
         }
         Button("Show Script") { PanelController.shared.showScript() }
@@ -109,5 +156,6 @@ struct MenuBarContent: View {
         Divider()
         SettingsLink { Text("Settings…") }
         Button("Quit Script Recorder") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
     }
 }
