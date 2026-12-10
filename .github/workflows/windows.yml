@@ -1,0 +1,87 @@
+name: Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: dotnet build windows/ScriptRecorder.Windows/ScriptRecorder.Windows.csproj -c Release -p:Platform=x64 -warnaserror
+
+      - name: Add the Visual C++ runtime next to the app
+        # The recording library needs it; shipping the DLLs app-local means users don't install anything.
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          Write-Host "Using $($crt.FullName)"
+          Copy-Item "$($crt.FullName)\*.dll" windows/ScriptRecorder.Windows/bin/x64/Release/
+          Get-ChildItem windows/ScriptRecorder.Windows/bin/x64/Release
+
+      - name: Self-test (record 4 seconds with pause/resume)
+        continue-on-error: true
+        id: selftest
+        run: |
+          $out = "$env:RUNNER_TEMP\selftest.mp4"
+          $p = Start-Process windows/ScriptRecorder.Windows/bin/x64/Release/ScriptRecorder.exe -ArgumentList "--selftest", "`"$out`"" -PassThru -Wait
+          Write-Host "Exit code: $($p.ExitCode)"
+          if (Test-Path "$out.log") { Get-Content "$out.log" }
+          if (Test-Path $out) { Write-Host "Video: $((Get-Item $out).Length) bytes" }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Launch and quit test
+        run: |
+          $exe = (Resolve-Path windows/ScriptRecorder.Windows/bin/x64/Release/ScriptRecorder.exe).Path
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { Write-Error "The app exited on its own (code $($p.ExitCode))."; exit 1 }
+          Write-Host "Running. Asking it to close..."
+          $null = $p.CloseMainWindow()
+          if (-not $p.WaitForExit(15000)) { Write-Error "The app did not quit within 15 seconds."; Stop-Process $p -Force; exit 1 }
+          Write-Host "Quit cleanly with code $($p.ExitCode)."
+
+      - name: Installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" windows/installer/ScriptRecorder.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Portable zip
+        run: |
+          New-Item -ItemType Directory -Force build/windows | Out-Null
+          $src = "windows/ScriptRecorder.Windows/bin/x64/Release"
+          $stage = "$env:RUNNER_TEMP\Script Recorder"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item "$src\*" $stage -Exclude *.pdb,*.xml
+          Compress-Archive -Path $stage -DestinationPath build/windows/ScriptRecorder-Windows-Portable.zip -Force
+          Get-ChildItem build/windows
+
+      - name: Check the installer installs and uninstalls
+        run: |
+          $setup = (Resolve-Path build/windows/ScriptRecorder-Setup.exe).Path
+          Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Script Recorder\ScriptRecorder.exe"
+          if (-not (Test-Path $exe)) { Write-Error "Not installed"; exit 1 }
+          Write-Host "Installed: $exe"
+          Start-Process "$env:LOCALAPPDATA\Programs\Script Recorder\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path $exe) { Write-Error "Uninstall left the app behind"; exit 1 }
+          Write-Host "Uninstalled cleanly."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScriptRecorder-Windows
+          path: build/windows/*
+          if-no-files-found: error

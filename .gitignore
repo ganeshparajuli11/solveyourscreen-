@@ -7,3 +7,5 @@ build/
 *.key
 *.pem
 *.certSigningRequest
+windows/**/bin/
+windows/**/obj/
