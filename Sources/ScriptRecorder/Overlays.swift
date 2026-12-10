@@ -194,7 +194,8 @@ final class Calibration {
     func begin() {
         guard !running else { return }
         running = true
-        AppSettings.shared.eyeTrackingEnabled = true // also starts the camera
+        AppSettings.shared.eyeTrackingEnabled = true
+        AppSettings.shared.cameraEnabled = true // eye tracking needs the camera
         let panel = self.panel ?? makeOverlayPanel(size: NSSize(width: 360, height: 150), clickThrough: false)
         panel.level = .floating
         panel.contentView = NSHostingView(rootView: CalibrationView(model: model) { [weak self] in self?.close() })

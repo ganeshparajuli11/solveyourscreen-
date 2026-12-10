@@ -223,13 +223,13 @@ private struct RecordStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             StepHeader(number: 3, title: "Record",
-                       subtitle: "Choose Entire screen, Window or Area, then press the red button (or ⇧⌘R). After a 3-2-1 countdown you're live.")
+                       subtitle: "Choose Entire screen, Window or Area, then press the red button (or ⇧⌘R from any app). After a 3-2-1 countdown you're live.")
             HStack(spacing: 12) {
-                Tip(icon: "pause.circle", text: "Pause and resume from the small pill at the top")
+                Tip(icon: "pause.circle", text: "Forgot the next step? ⌥⌘P pauses from any app and shows your notes")
                 Tip(icon: "folder", text: "Videos are saved to Movies › Script Recorder")
             }
             HStack(spacing: 12) {
-                Tip(icon: "video.circle", text: "Camera bubble: drag it; right-click for size and shape")
+                Tip(icon: "video.circle", text: "Turn Camera on for a bubble; off really turns the camera off")
                 Tip(icon: "xmark.circle", text: "Hide the window with ×; quit with ⌘Q")
             }
         }

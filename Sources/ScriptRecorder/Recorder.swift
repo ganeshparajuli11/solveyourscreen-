@@ -251,6 +251,8 @@ final class Recorder: NSObject, ObservableObject {
         recordingStartedAt = nil
         isPaused = true
         TextStore.shared.isScrolling = false
+        // Time to check your notes: show them while nothing is being recorded.
+        PanelController.shared.showNotesForPause()
     }
 
     func resume() async {
@@ -261,6 +263,7 @@ final class Recorder: NSObject, ObservableObject {
             try await startSegment(filter: filter, config: config)
             isPaused = false
             recordingStartedAt = Date()
+            PanelController.shared.restoreNotesAfterPause()
             if TextStore.shared.autoScrollOnRecord { TextStore.shared.isScrolling = true }
         } catch {
             errorMessage = "Couldn't resume: \(error.localizedDescription). The part recorded so far will be saved."

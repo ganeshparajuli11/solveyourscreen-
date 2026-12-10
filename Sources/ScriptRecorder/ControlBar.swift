@@ -30,7 +30,7 @@ struct ControlBarView: View {
                     OptionToggle(title: "Camera", detail: "Bubble in the video", on: "video.fill", off: "video.slash", isOn: $settings.cameraEnabled)
                     OptionToggle(title: "Microphone", detail: "Your voice", on: "mic.fill", off: "mic.slash", isOn: $settings.recordMicrophone)
                     OptionToggle(title: "Computer audio", detail: "Sounds from apps", on: "speaker.wave.2.fill", off: "speaker.slash", isOn: $settings.recordSystemAudio)
-                    OptionToggle(title: "Eye tracking", detail: "Script waits if you look away", on: "eye", off: "eye.slash", isOn: $settings.eyeTrackingEnabled)
+                    OptionToggle(title: "Eye tracking", detail: settings.cameraEnabled ? "Script waits if you look away" : "Needs Camera on", on: "eye", off: "eye.slash", isOn: $settings.eyeTrackingEnabled)
                     OptionToggle(title: "Script", detail: "Never in the video", on: "text.alignleft", off: "text.alignleft", isOn: $settings.showScriptWhileRecording)
                     OptionToggle(title: "Countdown", detail: "3-2-1 before recording", on: "timer", off: "timer", isOn: $settings.countdownEnabled)
                 }
@@ -41,6 +41,12 @@ struct ControlBarView: View {
             StartButton(isCountingDown: recorder.isCountingDown, busy: recorder.isBusy) {
                 Task { await recorder.toggle() }
             }
+
+            Text("Works from any app: ⇧⌘R start / stop · ⌥⌘P pause / resume")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, -6)
 
             if let problem = currentProblem {
                 ProblemRow(problem: problem)
@@ -102,7 +108,7 @@ struct ControlBarView: View {
         if let message = recorder.errorMessage {
             return Problem(message: message, permission: recorder.permissionProblem)
         }
-        if let message = camera.errorMessage, settings.cameraEnabled || settings.eyeTrackingEnabled {
+        if let message = camera.errorMessage, settings.cameraEnabled {
             return Problem(message: message, permission: camera.permissionDenied ? .camera : nil)
         }
         return nil

@@ -1,3 +1,4 @@
+import os
 import AppKit
 @preconcurrency import AVFoundation
 import Combine
@@ -57,6 +58,8 @@ final class CameraController: ObservableObject {
         refreshDevices()
     }
 
+    nonisolated static let log = Logger(subsystem: "io.github.ganeshparajuli11.scriptrecorder", category: "camera")
+
     func refreshDevices() {
         devices = Self.discovery().devices.map { CameraDevice(id: $0.uniqueID, name: $0.localizedName) }
     }
@@ -71,7 +74,9 @@ final class CameraController: ObservableObject {
 
         generation += 1
         let token = generation
-        if s.cameraEnabled || s.eyeTrackingEnabled {
+        // The camera runs only while Camera is on. Eye tracking uses that same
+        // camera, so with Camera off nothing holds the camera (no green light).
+        if s.cameraEnabled {
             Task { await self.startSession(token: token) }
         } else {
             stopSession()
@@ -120,7 +125,10 @@ final class CameraController: ObservableObject {
                     if session.canSetSessionPreset(.high) { session.sessionPreset = .high }
                     session.commitConfiguration()
                 }
-                if failure == nil, !session.isRunning { session.startRunning() }
+                if failure == nil, !session.isRunning {
+                    session.startRunning()
+                    CameraController.log.notice("Camera session started")
+                }
                 cont.resume(returning: failure)
             }
         }
@@ -144,11 +152,13 @@ final class CameraController: ObservableObject {
         CameraBubble.shared.update()
         let session = self.session
         sessionQueue.async {
-            if session.isRunning { session.stopRunning() }
+            let wasRunning = session.isRunning
+            if wasRunning { session.stopRunning() }
             // Removing the input releases the camera completely.
             session.beginConfiguration()
             session.inputs.forEach { session.removeInput($0) }
             session.commitConfiguration()
+            if wasRunning { CameraController.log.notice("Camera session stopped, camera released") }
         }
     }
 

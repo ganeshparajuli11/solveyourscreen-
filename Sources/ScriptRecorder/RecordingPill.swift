@@ -10,7 +10,7 @@ final class RecordingPill {
     private var hiddenControlWindow = false
 
     func show(recorder: Recorder) {
-        let size = NSSize(width: 300, height: 48)
+        let size = NSSize(width: 400, height: 48)
         let panel = self.panel ?? makeOverlayPanel(size: size, clickThrough: false)
         panel.level = .floating
         panel.isMovableByWindowBackground = true
@@ -54,7 +54,14 @@ struct RecordingPillView: View {
                 Text(ControlBarView.format(recorder.elapsed(at: context.date)))
                     .font(.system(.body, design: .rounded).monospacedDigit().weight(.semibold))
             }
-            .frame(width: 58, alignment: .leading)
+            .frame(width: 52, alignment: .leading)
+
+            if recorder.isPaused {
+                Text("Paused")
+                    .font(.callout.weight(.bold))
+                    .foregroundStyle(Color.orange)
+                    .fixedSize()
+            }
 
             if settings.eyeTrackingEnabled {
                 GazeIndicator(size: 9)
@@ -65,11 +72,23 @@ struct RecordingPillView: View {
             PillButton(symbol: "text.alignleft", help: "Show the script") {
                 PanelController.shared.showScript()
             }
-            PillButton(symbol: recorder.isPaused ? "play.fill" : "pause.fill",
-                       help: recorder.isPaused ? "Resume recording" : "Pause recording") {
+            Button {
                 Task { recorder.isPaused ? await recorder.resume() : await recorder.pause() }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: recorder.isPaused ? "play.fill" : "pause.fill").font(.system(size: 10))
+                    Text(recorder.isPaused ? "Resume" : "Pause").font(.callout.weight(.semibold))
+                }
+                .fixedSize()
+                .foregroundStyle(recorder.isPaused ? Color.white : Color.primary)
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(Capsule().fill(recorder.isPaused ? Color.green : Color.primary.opacity(0.1)))
+                .contentShape(Capsule())
             }
+            .buttonStyle(.plain)
             .disabled(recorder.isBusy)
+            .help(recorder.isPaused ? "Resume recording (⌥⌘P from any app)" : "Pause recording (⌥⌘P from any app)")
 
             Button {
                 Task { await recorder.stop() }
@@ -78,6 +97,7 @@ struct RecordingPillView: View {
                     Image(systemName: "stop.fill").font(.system(size: 10))
                     Text("Stop").font(.callout.weight(.semibold))
                 }
+                .fixedSize()
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
                 .frame(height: 30)
@@ -86,13 +106,15 @@ struct RecordingPillView: View {
             }
             .buttonStyle(.plain)
             .disabled(recorder.isBusy)
-            .help("Stop and save (⇧⌘R)")
+            .help("Stop and save (⇧⌘R from any app)")
         }
         .padding(.leading, 14)
         .padding(.trailing, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.1)))
+        .background(Capsule().fill(Color.orange.opacity(recorder.isPaused ? 0.22 : 0)))
+        .overlay(Capsule().strokeBorder(recorder.isPaused ? Color.orange.opacity(0.8) : Color.primary.opacity(0.1), lineWidth: recorder.isPaused ? 2 : 1))
+        .animation(.easeInOut(duration: 0.2), value: recorder.isPaused)
     }
 }
 

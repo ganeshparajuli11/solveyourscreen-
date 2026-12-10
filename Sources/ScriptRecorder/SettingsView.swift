@@ -40,6 +40,7 @@ private struct GeneralSettings: View {
                 }
                 Toggle("HEVC (about half the file size; plays on recent Macs and phones)", isOn: $settings.useHEVC)
                 LabeledContent("Start / stop") { Text("⇧⌘R").monospaced() }
+                LabeledContent("Pause / resume") { Text("⌥⌘P").monospaced() }
             }
             Section("Save videos to") {
                 HStack {

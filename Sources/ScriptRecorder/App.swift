@@ -16,7 +16,7 @@ struct ScriptRecorderApp: App {
     var body: some Scene {
         Window("Script Recorder", id: "main") {
             ControlBarView()
-                .onAppear { AppDelegate.recorder = recorder }
+                .onAppear { AppDelegate.recorder = recorder; HotKeys.shared.install(recorder: recorder) }
                 .environmentObject(recorder)
                 .environmentObject(settings)
                 .environmentObject(camera)
@@ -31,6 +31,11 @@ struct ScriptRecorderApp: App {
                     Task { await recorder.toggle() }
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
+                Button(recorder.isPaused ? "Resume Recording" : "Pause Recording") {
+                    Task { recorder.isPaused ? await recorder.resume() : await recorder.pause() }
+                }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(!recorder.isRecording)
                 Divider()
                 Button("Edit Script & Notes…") { EditorWindow.show() }
                     .keyboardShortcut("e", modifiers: [.command, .shift])

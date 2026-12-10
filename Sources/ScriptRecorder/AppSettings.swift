@@ -90,7 +90,13 @@ final class AppSettings: ObservableObject {
         useHEVC = d.object(forKey: "useHEVC") == nil ? false : d.bool(forKey: "useHEVC")
         showScriptWhileRecording = d.object(forKey: "showScriptWhileRecording") == nil ? true : d.bool(forKey: "showScriptWhileRecording")
         welcomeShown = d.bool(forKey: "welcomeShown")
-        cameraEnabled = d.object(forKey: "cameraEnabled") == nil ? true : d.bool(forKey: "cameraEnabled")
+        // From 2.4 the camera starts off: you turn it on when you want the bubble.
+        // Existing installs are switched off once, too.
+        if !d.bool(forKey: "cameraOffByDefault24") {
+            d.set(false, forKey: "cameraEnabled")
+            d.set(true, forKey: "cameraOffByDefault24")
+        }
+        cameraEnabled = d.bool(forKey: "cameraEnabled")
         cameraDeviceID = d.string(forKey: "cameraDeviceID") ?? ""
         bubbleShape = BubbleShape(rawValue: d.string(forKey: "bubbleShape") ?? "") ?? .circle
         bubbleSize = BubbleSize(rawValue: d.string(forKey: "bubbleSize") ?? "") ?? .medium

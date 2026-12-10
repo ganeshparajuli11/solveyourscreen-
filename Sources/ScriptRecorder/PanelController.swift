@@ -48,6 +48,22 @@ final class PanelController {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    private var notesOpenedForPause = false
+
+    /// When you pause, the notes come up so you can check the next step.
+    func showNotesForPause() {
+        if notesPanel?.isVisible == true { return }
+        notesOpenedForPause = true
+        showNotes()
+    }
+
+    /// On resume, notes that only opened because of the pause go away again.
+    func restoreNotesAfterPause() {
+        guard notesOpenedForPause else { return }
+        notesOpenedForPause = false
+        notesPanel?.orderOut(nil)
+    }
+
     /// Puts the script panel at the top-centre of the built-in screen, right
     /// under the webcam, so your eyes stay close to the camera while you read.
     func placeScriptUnderCamera() {
