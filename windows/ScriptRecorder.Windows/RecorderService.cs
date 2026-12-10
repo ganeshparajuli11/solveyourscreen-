@@ -103,7 +103,8 @@ namespace ScriptRecorder
 
         public static List<string> Cameras()
         {
-            try { return Recorder.GetSystemVideoCaptureDevices().Select(c => c.FriendlyName).ToList(); }
+            // Colour cameras only: an infrared (Windows Hello) camera would show a black bubble.
+            try { return Task.Run(() => CameraBubble.ColorCamerasAsync()).Result.Select(c => c.group.DisplayName).Distinct().ToList(); }
             catch { return new List<string>(); }
         }
 

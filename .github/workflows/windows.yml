@@ -51,6 +51,18 @@ jobs:
           if (-not $p.WaitForExit(15000)) { Write-Error "The app did not quit within 15 seconds."; Stop-Process $p -Force; exit 1 }
           Write-Host "Quit cleanly with code $($p.ExitCode)."
 
+      - name: Camera bubble test (synthetic frame through the real drawing code)
+        run: |
+          $out = Join-Path $env:TEMP "ScriptRecorder-camera-test.txt"
+          Remove-Item $out -ErrorAction SilentlyContinue
+          $p = Start-Process windows/ScriptRecorder.Windows/bin/x64/Release/ScriptRecorder.exe -ArgumentList @("--demo", "--camera-test") -PassThru
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $out); $i++) { Start-Sleep -Seconds 1 }
+          $null = $p.CloseMainWindow(); $null = $p.WaitForExit(15000)
+          if (-not (Test-Path $out)) { Write-Error "The camera test wrote no result."; exit 1 }
+          $result = Get-Content $out -Raw
+          Write-Host $result
+          if (-not $result.StartsWith("PASS")) { exit 1 }
+
       - name: Screenshots of the app
         continue-on-error: true
         run: |
@@ -69,6 +81,8 @@ jobs:
           }
           Shot "windows-app" @("--demo")
           Shot "windows-welcome" @("--demo", "--welcome")
+          Shot "windows-editor" @("--demo", "--editor")
+          Shot "windows-camera-test" @("--demo", "--camera-test")
 
       - uses: actions/upload-artifact@v4
         with:

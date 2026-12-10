@@ -31,7 +31,8 @@
                         <TextBlock Text="&#xE712;" Style="{StaticResource Icon}" FontSize="13" />
                         <Button.ContextMenu>
                             <ContextMenu x:Name="MoreMenu">
-                                <MenuItem Header="Show Script" Click="OnShowScript" />
+                                <MenuItem Header="Edit Script &amp; Notes…" Click="OnEditText" />
+                                <MenuItem Header="Show Script (Teleprompter)" Click="OnShowScript" />
                                 <MenuItem Header="Place Script Under Camera" Click="OnPlaceScript" />
                                 <MenuItem Header="Show Notes" Click="OnShowNotes" />
                                 <Separator />
@@ -137,6 +138,18 @@
                 <ToggleButton x:Name="CountdownOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE916;|Countdown|3-2-1 before recording" />
                 <ToggleButton x:Name="CursorOpt" Style="{StaticResource Option}" Margin="4" Tag="&#xE962;|Mouse pointer|Show it in the video" />
             </UniformGrid>
+
+            <!-- Script & Notes: write them before recording -->
+            <Button x:Name="EditTextButton" Style="{StaticResource Secondary}" Margin="0,12,0,0" Height="40" Click="OnEditText"
+                    HorizontalContentAlignment="Stretch" ToolTip="Write, paste or open your script and notes, and rehearse with the teleprompter">
+                <Grid Margin="4,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE70F;" Style="{StaticResource Icon}" FontSize="14" VerticalAlignment="Center" />
+                        <TextBlock Text="Edit Script &amp; Notes" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="ScriptSummary" Style="{StaticResource Dim}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
 
             <!-- Record -->
             <Button x:Name="RecordButton" Style="{StaticResource Primary}" Margin="0,16,0,0" Height="46" Click="OnRecord"

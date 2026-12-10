@@ -11,7 +11,12 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
-using FlashCap;
+using System.Collections.Generic;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.Imaging;
+using Windows.Media.Capture;
+using Windows.Media.Capture.Frames;
+using Windows.Media.MediaProperties;
 
 namespace ScriptRecorder
 {
@@ -26,7 +31,6 @@ namespace ScriptRecorder
         private Window _w;
         private Image _image;
         private TextBlock _message;
-        private CaptureDevice _device;
         private int _frameBusy;
         private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
         private Settings S => Settings.Current;
@@ -159,35 +163,96 @@ namespace ScriptRecorder
             SavePosition();
         }
 
-        // MARK: - Camera
+        // MARK: - Camera (Windows MediaCapture, colour cameras only)
+
+        private MediaCapture _capture;
+        private MediaFrameReader _reader;
+        private WriteableBitmap _bitmap;
+
+        /// <summary>
+        /// Finds a normal colour camera. Laptops often also have an infrared (Windows Hello)
+        /// camera; that one gives a dark 8-bit picture and must never be used for the bubble.
+        /// </summary>
+        public static async Task<List<(MediaFrameSourceGroup group, MediaFrameSourceInfo info)>> ColorCamerasAsync()
+        {
+            var result = new List<(MediaFrameSourceGroup, MediaFrameSourceInfo)>();
+            foreach (var g in await MediaFrameSourceGroup.FindAllAsync())
+            {
+                var info = g.SourceInfos.FirstOrDefault(i => i.SourceKind == MediaFrameSourceKind.Color && i.MediaStreamType == MediaStreamType.VideoPreview)
+                        ?? g.SourceInfos.FirstOrDefault(i => i.SourceKind == MediaFrameSourceKind.Color && i.MediaStreamType == MediaStreamType.VideoRecord)
+                        ?? g.SourceInfos.FirstOrDefault(i => i.SourceKind == MediaFrameSourceKind.Color);
+                if (info == null) continue;
+                if (LooksInfrared(g.DisplayName)) continue;
+                result.Add((g, info));
+            }
+            return result;
+        }
+
+        private static bool LooksInfrared(string name)
+        {
+            var n = " " + (name ?? "").ToLowerInvariant() + " ";
+            return n.Contains(" ir ") || n.Contains("infrared") || n.Contains(" ir camera") || n.Contains("hello");
+        }
 
         private async Task StartCameraAsync()
         {
             await _lock.WaitAsync();
             try
             {
-                if (_device != null) await StopDeviceAsync();
-                var devices = new CaptureDevices();
-                var all = devices.EnumerateDescriptors().Where(d => d.Characteristics.Length > 0).ToList();
-                var descriptor = all.FirstOrDefault(d => d.Name == S.CameraName) ?? all.FirstOrDefault();
-                if (descriptor == null)
+                await StopDeviceAsync();
+                var cams = await ColorCamerasAsync();
+                var pick = cams.FirstOrDefault(c => c.group.DisplayName == S.CameraName);
+                if (pick.group == null) pick = cams.FirstOrDefault(c => c.info.DeviceInformation?.EnclosureLocation?.Panel == Windows.Devices.Enumeration.Panel.Front);
+                if (pick.group == null) pick = cams.FirstOrDefault();
+                if (pick.group == null)
                 {
                     ShowMessage("No camera found.\nRight-click → Hide Camera");
                     return;
                 }
-                var format = Pick(descriptor.Characteristics);
-                if (format == null)
+
+                _capture = new MediaCapture();
+                try
                 {
-                    ShowMessage("This camera's format isn't supported.");
+                    await _capture.InitializeAsync(Init(pick.group, MediaCaptureSharingMode.ExclusiveControl));
+                }
+                catch
+                {
+                    // Another app has the camera: we can still watch, just not change its format.
+                    _capture.Dispose();
+                    _capture = new MediaCapture();
+                    await _capture.InitializeAsync(Init(pick.group, MediaCaptureSharingMode.SharedReadOnly));
+                }
+
+                var source = _capture.FrameSources[pick.info.Id];
+                var format = source.SupportedFormats
+                    .Where(f => f.VideoFormat.Width >= 480 && f.VideoFormat.Width <= 1280)
+                    .OrderByDescending(f => f.FrameRate.Denominator == 0 ? 0 : (double)f.FrameRate.Numerator / f.FrameRate.Denominator >= 24 ? 1 : 0)
+                    .ThenByDescending(f => f.VideoFormat.Width)
+                    .FirstOrDefault();
+                if (format != null)
+                {
+                    try { await source.SetFormatAsync(format); } catch { /* shared mode: keep the current format */ }
+                }
+
+                // Ask Windows to convert every frame to BGRA, whatever the camera sends (NV12, YUY2, MJPEG…).
+                _reader = await _capture.CreateFrameReaderAsync(source, MediaEncodingSubtypes.Bgra8);
+                _reader.AcquisitionMode = MediaFrameReaderAcquisitionMode.Realtime;
+                _reader.FrameArrived += OnFrameArrived;
+                var status = await _reader.StartAsync();
+                if (status != MediaFrameReaderStartStatus.Success)
+                {
+                    ShowMessage("Camera unavailable (" + status + ").");
                     return;
                 }
-                _device = await descriptor.OpenAsync(format, new PixelBufferArrivedDelegate(OnFrame));
-                await _device.StartAsync();
                 ShowMessage(null);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                ShowMessage("Camera access is off.\nTurn on Settings › Privacy › Camera › Let desktop apps access your camera.");
             }
             catch (Exception ex)
             {
-                ShowMessage("Camera unavailable.\nIs another app using it, or is camera access off in Windows Settings › Privacy › Camera?");
+                ShowMessage("Camera unavailable.\nIs another app using it?");
                 System.Diagnostics.Debug.WriteLine(ex);
             }
             finally
@@ -196,36 +261,38 @@ namespace ScriptRecorder
             }
         }
 
-        private static VideoCharacteristics Pick(VideoCharacteristics[] options)
-        {
-            // Prefer about 720p at 24–30 fps; JPEG and raw formats are both fine.
-            return options
-                .Where(c => c.PixelFormat != FlashCap.PixelFormats.Unknown)
-                .OrderBy(c => (double)c.FramesPerSecond < 20 ? 1 : 0)
-                .ThenBy(c => Math.Abs(c.Width - 1280))
-                .ThenByDescending(c => (double)c.FramesPerSecond)
-                .FirstOrDefault();
-        }
+        private static MediaCaptureInitializationSettings Init(MediaFrameSourceGroup group, MediaCaptureSharingMode mode) =>
+            new MediaCaptureInitializationSettings
+            {
+                SourceGroup = group,
+                SharingMode = mode,
+                MemoryPreference = MediaCaptureMemoryPreference.Cpu,
+                StreamingCaptureMode = StreamingCaptureMode.Video,
+            };
 
-        private void OnFrame(PixelBufferScope scope)
+        private void OnFrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
         {
             // Skip frames while the previous one is still being drawn (keeps CPU low).
             if (Interlocked.Exchange(ref _frameBusy, 1) == 1) return;
             try
             {
-                var bytes = scope.Buffer.ExtractImage(); // BMP or JPEG
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.DecodePixelWidth = 480;
-                bmp.StreamSource = new MemoryStream(bytes);
-                bmp.EndInit();
-                bmp.Freeze();
-                _w?.Dispatcher.BeginInvoke(new Action(() =>
+                using (var frame = sender.TryAcquireLatestFrame())
                 {
-                    _image.Source = bmp;
-                    Interlocked.Exchange(ref _frameBusy, 0);
-                }));
+                    var bmp = frame?.VideoMediaFrame?.SoftwareBitmap;
+                    if (bmp == null) { Interlocked.Exchange(ref _frameBusy, 0); return; }
+                    using (var bgra = bmp.BitmapPixelFormat == BitmapPixelFormat.Bgra8 ? SoftwareBitmap.Copy(bmp) : SoftwareBitmap.Convert(bmp, BitmapPixelFormat.Bgra8))
+                    {
+                        int w = bgra.PixelWidth, h = bgra.PixelHeight;
+                        var buffer = new Windows.Storage.Streams.Buffer((uint)(w * h * 4));
+                        bgra.CopyToBuffer(buffer);
+                        var pixels = buffer.ToArray();
+                        _w?.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            ShowFrame(pixels, w, h, w * 4);
+                            Interlocked.Exchange(ref _frameBusy, 0);
+                        }));
+                    }
+                }
             }
             catch
             {
@@ -233,11 +300,72 @@ namespace ScriptRecorder
             }
         }
 
-        private void ShowMessage(string text)
+        /// <summary>Draws one BGRA frame into the bubble (also used by the automated test).</summary>
+        public void ShowFrame(byte[] bgra, int width, int height, int stride)
         {
             if (_w == null) return;
-            _message.Text = text ?? "";
-            _image.Visibility = text == null ? Visibility.Visible : Visibility.Collapsed;
+            if (_bitmap == null || _bitmap.PixelWidth != width || _bitmap.PixelHeight != height)
+            {
+                _bitmap = new WriteableBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
+                _image.Source = _bitmap;
+            }
+            _bitmap.WritePixels(new Int32Rect(0, 0, width, height), bgra, stride, 0);
+            if (_image.Visibility != Visibility.Visible) { _message.Text = ""; _image.Visibility = Visibility.Visible; }
+        }
+
+        /// <summary>For the automated build: shows the bubble with a synthetic test picture.</summary>
+        public void ShowTestPattern()
+        {
+            _testPattern = true;
+            EnsureWindow();
+            _w.Show();
+            const int w = 640, h = 360;
+            var px = new byte[w * h * 4];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int i = (y * w + x) * 4;
+                    px[i] = (byte)(x * 255 / w);       // blue rises left→right
+                    px[i + 1] = 180;                    // green
+                    px[i + 2] = (byte)(y * 255 / h);   // red rises top→bottom
+                    px[i + 3] = 255;
+                }
+            ShowFrame(px, w, h, w * 4);
+        }
+
+        private bool _testPattern;
+
+        /// <summary>
+        /// For the automated build: draws the bubble off-screen and checks its pixels.
+        /// The centre must show the picture (not black) and the picture must be mirrored.
+        /// </summary>
+        public string CheckTestPattern()
+        {
+            var root = (FrameworkElement)_w.Content;
+            int size = (int)Math.Round(root.ActualWidth);
+            if (size <= 0) return "FAIL bubble has no size";
+            var rtb = new RenderTargetBitmap(size, size, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(root);
+            var px = new byte[size * size * 4];
+            rtb.CopyPixels(px, size * 4, 0);
+            (int b, int g, int r) At(int x, int y) { int i = (y * size + x) * 4; return (px[i], px[i + 1], px[i + 2]); }
+            var c = At(size / 2, size / 2);
+            var left = At(size / 4, size / 2);
+            var right = At(size * 3 / 4, size / 2);
+            var report = $"size {size}; centre BGR {c.b},{c.g},{c.r}; left blue {left.b}; right blue {right.b}";
+            if (c.g < 100) return "FAIL centre is dark: " + report;
+            if (left.b <= right.b) return "FAIL picture is not mirrored: " + report;
+            return "PASS " + report;
+        }
+
+        private void ShowMessage(string text)
+        {
+            if (_w == null || _testPattern) return;
+            _w.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _message.Text = text ?? "";
+                _image.Visibility = text == null ? Visibility.Visible : Visibility.Collapsed;
+            }));
         }
 
         private async Task StopCameraAsync()
@@ -249,13 +377,19 @@ namespace ScriptRecorder
 
         private async Task StopDeviceAsync()
         {
-            var d = _device;
-            _device = null;
-            if (d == null) return;
+            var reader = _reader;
+            var capture = _capture;
+            _reader = null;
+            _capture = null;
             try
             {
-                await d.StopAsync();
-                d.Dispose();
+                if (reader != null)
+                {
+                    reader.FrameArrived -= OnFrameArrived;
+                    await reader.StopAsync();
+                    reader.Dispose();
+                }
+                capture?.Dispose();
             }
             catch
             {

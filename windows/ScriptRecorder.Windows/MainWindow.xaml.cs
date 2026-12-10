@@ -31,6 +31,9 @@ namespace ScriptRecorder
             BuildOption(CountdownOpt, nameof(Settings.Countdown));
             BuildOption(CursorOpt, nameof(Settings.ShowCursor));
 
+            UpdateScriptSummary();
+            Settings.Current.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(Settings.ScriptText)) UpdateScriptSummary(); };
+
             switch (S.Mode)
             {
                 case CaptureMode.Window: WindowTile.IsChecked = true; break;
@@ -224,6 +227,13 @@ namespace ScriptRecorder
         private void OnShowScript(object sender, RoutedEventArgs e) => ScriptWindow.ShowShared();
         private void OnPlaceScript(object sender, RoutedEventArgs e) { ScriptWindow.ShowShared(); ScriptWindow.Shared.PlaceUnderCamera(); }
         private void OnShowNotes(object sender, RoutedEventArgs e) => NotesWindow.ShowShared();
+        private void OnEditText(object sender, RoutedEventArgs e) => EditorWindow.ShowShared();
+
+        private void UpdateScriptSummary()
+        {
+            int words = System.Text.RegularExpressions.Regex.Matches(Settings.Current.ScriptText ?? "", @"\S+").Count;
+            ScriptSummary.Text = words == 0 ? "Empty" : $"{words:N0} words";
+        }
         private void OnOpenFolder(object sender, RoutedEventArgs e) => App.OpenFolder();
         private void OnSettings(object sender, RoutedEventArgs e) => SettingsWindow.ShowShared();
         private void OnWelcome(object sender, RoutedEventArgs e) => new WelcomeWindow { Owner = this }.Show();

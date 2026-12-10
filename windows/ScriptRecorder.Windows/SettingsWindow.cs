@@ -213,12 +213,12 @@ namespace ScriptRecorder
                         ("", "If Windows asks for camera or microphone access, click Allow. You can change it later in Settings › Privacy."));
                     break;
                 case 1:
-                    var page = Page(2, "Write your script",
-                        "Paste what you want to say. It scrolls like a teleprompter right under your webcam, so you keep eye contact.",
-                        ("", "Click Edit in the script panel to write or paste."),
+                    var page = Page(2, "Write your script and notes",
+                        "Write, paste or open a .txt of what you want to say, and add notes like the steps to show. During recording the script scrolls like a teleprompter right under your webcam.",
+                        ("", "Click Edit Script & Notes on the main window. It saves automatically."),
                         ("", "Space pauses; the mouse wheel scrolls by hand."));
-                    var open = new Button { Style = (Style)Application.Current.FindResource("Secondary"), Content = new TextBlock { Text = "Open the Script" }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0) };
-                    open.Click += (s, e) => ScriptWindow.ShowShared();
+                    var open = new Button { Style = (Style)Application.Current.FindResource("Secondary"), Content = new TextBlock { Text = "Edit Script & Notes" }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0) };
+                    open.Click += (s, e) => EditorWindow.ShowShared();
                     page.Children.Add(open);
                     _body.Content = page;
                     break;

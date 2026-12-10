@@ -65,6 +65,19 @@ namespace ScriptRecorder
             {
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
+                    if (args.Contains("--camera-test"))
+                    {
+                        CameraBubble.Shared.ShowTestPattern();
+                        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                        t.Tick += (s2, e2) =>
+                        {
+                            t.Stop();
+                            File.WriteAllText(Path.Combine(Path.GetTempPath(), "ScriptRecorder-camera-test.txt"), CameraBubble.Shared.CheckTestPattern());
+                        };
+                        t.Start();
+                        return;
+                    }
+                    if (args.Contains("--editor")) { EditorWindow.ShowShared(); return; }
                     ScriptWindow.ShowShared();
                     if (args.Contains("--welcome")) new WelcomeWindow().Show();
                     else RecordingPill.Shared.ShowPill();
