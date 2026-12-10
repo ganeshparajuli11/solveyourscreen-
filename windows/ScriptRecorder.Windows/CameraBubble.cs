@@ -357,8 +357,8 @@ namespace ScriptRecorder
             try
             {
                 var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(rtb));
-                using (var f = File.Create(Path.Combine(Path.GetTempPath(), "ScriptRecorder-camera-test.png"))) enc.Save(f);
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                using (var f = File.Create(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ScriptRecorder-camera-test.png"))) enc.Save(f);
             }
             catch { }
             if (c.g < 100) return "FAIL centre is dark: " + report;
