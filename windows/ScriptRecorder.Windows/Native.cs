@@ -17,8 +17,12 @@ namespace ScriptRecorder
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
 
+        /// <summary>Only for making screenshots of the app itself (set SCRIPTRECORDER_SHOTS=1).</summary>
+        public static readonly bool AllowScreenshots = Environment.GetEnvironmentVariable("SCRIPTRECORDER_SHOTS") == "1";
+
         public static bool ExcludeFromCapture(Window window, bool exclude = true)
         {
+            if (AllowScreenshots) return true;
             var hwnd = new WindowInteropHelper(window).EnsureHandle();
             return SetWindowDisplayAffinity(hwnd, exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
         }

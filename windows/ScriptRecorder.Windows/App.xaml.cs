@@ -60,6 +60,18 @@ namespace ScriptRecorder
             CameraBubble.Shared.Follow();
             RecorderService.Shared.Saved += path => SavedToast.Show(path);
 
+            // For screenshots of the app (used by the automated build): show every panel.
+            if (args.Contains("--demo"))
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    ScriptWindow.ShowShared();
+                    RecordingPill.Shared.ShowPill();
+                    new WelcomeWindow().Show();
+                }), DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
             if (!Settings.Current.WelcomeShown)
             {
                 Dispatcher.BeginInvoke(new Action(() => new WelcomeWindow { Owner = MainWin }.Show()), DispatcherPriority.ApplicationIdle);
