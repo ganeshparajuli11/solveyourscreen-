@@ -240,6 +240,18 @@ namespace ScriptRecorder
             _segmentStart = null;
             IsPaused = true;
             ScriptWindow.Shared?.SetScrolling(false);
+            // Time to check your notes: show them while nothing is being recorded.
+            _notesOpenedForPause = !NotesWindow.IsShowing;
+            if (_notesOpenedForPause) NotesWindow.ShowShared();
+        }
+
+        private bool _notesOpenedForPause;
+
+        /// <summary>Ctrl+Shift+P from any app.</summary>
+        public void TogglePause()
+        {
+            if (!IsRecording || IsBusy) return;
+            if (IsPaused) Resume(); else Pause();
         }
 
         public void Resume()
@@ -248,6 +260,7 @@ namespace ScriptRecorder
             _recorder.Resume();
             _segmentStart = DateTime.UtcNow;
             IsPaused = false;
+            if (_notesOpenedForPause) { _notesOpenedForPause = false; NotesWindow.HideShared(); }
             if (Settings.Current.ScrollOnRecord) ScriptWindow.Shared?.SetScrolling(true);
         }
 

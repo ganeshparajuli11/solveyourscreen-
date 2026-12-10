@@ -226,6 +226,9 @@ namespace ScriptRecorder
     {
         private static NotesWindow _shared;
 
+        public static bool IsShowing => _shared != null && _shared.IsVisible;
+        public static void HideShared() => _shared?.Hide();
+
         public static void ShowShared()
         {
             if (_shared == null)

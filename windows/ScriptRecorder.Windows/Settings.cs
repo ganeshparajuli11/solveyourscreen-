@@ -39,10 +39,13 @@ namespace ScriptRecorder
         [DataMember] public double ScriptFontSize { get => _font; set => Set(ref _font, Math.Max(16, Math.Min(72, value))); }
         [DataMember] public double ScriptSpeed { get => _speed; set => Set(ref _speed, Math.Max(5, Math.Min(200, value))); }
         [DataMember] public bool ScrollOnRecord { get => _scrollOnRecord; set => Set(ref _scrollOnRecord, value); }
+        /// <summary>From 1.3 the camera starts off; older settings are switched off once.</summary>
+        [DataMember] public bool CameraOffByDefault13 { get => _camOff13; set => Set(ref _camOff13, value); }
+        private bool _camOff13;
         [DataMember] public bool WelcomeShown { get => _welcome; set => Set(ref _welcome, value); }
 
         private CaptureMode _mode = CaptureMode.Screen;
-        private bool _camera = true, _mic = true, _sys = false, _script = true, _countdown = true, _cursor = true;
+        private bool _camera = false, _mic = true, _sys = false, _script = true, _countdown = true, _cursor = true;
         private bool _full = false, _scrollOnRecord = true, _welcome = false;
         private string _cameraName = "", _folder = DefaultFolder;
         private BubbleSize _bubble = BubbleSize.Medium;
@@ -75,7 +78,7 @@ namespace ScriptRecorder
         [OnDeserializing]
         private void OnDeserializing(StreamingContext context)
         {
-            _mode = CaptureMode.Screen; _camera = true; _mic = true; _script = true; _countdown = true; _cursor = true;
+            _mode = CaptureMode.Screen; _camera = false; _mic = true; _script = true; _countdown = true; _cursor = true;
             _cameraName = ""; _folder = DefaultFolder; _bubble = BubbleSize.Medium; _bubbleX = double.NaN; _bubbleY = double.NaN;
             _fps = 60; _scriptText = DefaultScript; _notes = ""; _font = 34; _speed = 40; _scrollOnRecord = true;
         }

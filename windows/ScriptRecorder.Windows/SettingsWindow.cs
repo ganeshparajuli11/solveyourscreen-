@@ -225,7 +225,7 @@ namespace ScriptRecorder
                 default:
                     _body.Content = Page(3, "Record",
                         "Choose Entire screen, Window or Area, then press the red button (or Ctrl+Shift+R from anywhere). After a 3-2-1 countdown you're live.",
-                        ("", "Pause and Stop are on the small pill at the top right."),
+                        ("", "Forgot the next step? Ctrl+Shift+P pauses from any app and shows your notes."),
                         ("", "Videos are saved to Videos › Script Recorder."));
                     break;
             }

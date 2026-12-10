@@ -17,7 +17,8 @@ namespace ScriptRecorder
         public static RecordingPill Shared { get; } = new RecordingPill();
 
         private Window _w;
-        private TextBlock _time, _pauseGlyph;
+        private TextBlock _time, _pauseGlyph, _pauseText, _pausedLabel;
+        private Border _card;
         private Ellipse _dot;
         private Button _pause, _stop;
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -48,7 +49,7 @@ namespace ScriptRecorder
         private void Build()
         {
             _w = WindowPixels.Bare();
-            _w.Width = 300; _w.Height = 52;
+            _w.Width = 400; _w.Height = 52;
             Native.HideFromRecordings(_w);
             _w.SourceInitialized += (s, e) => WindowPixels.ToolWindow(_w);
 
@@ -58,12 +59,19 @@ namespace ScriptRecorder
             System.Windows.Documents.Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
 
             var script = Round("", "Show the script", (s, e) => ScriptWindow.ShowShared());
-            _pause = Round("", "Pause", (s, e) => { if (R.IsPaused) R.Resume(); else R.Pause(); Update(); });
-            _pauseGlyph = (TextBlock)_pause.Content;
+            _pauseGlyph = new TextBlock { Style = (Style)Application.Current.FindResource("Icon"), FontSize = 10, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+            _pauseText = new TextBlock { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            _pause = new Button
+            {
+                Style = (Style)Application.Current.FindResource("Plain"), Padding = new Thickness(14, 0, 14, 0), Height = 32, Margin = new Thickness(8, 0, 0, 0),
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { _pauseGlyph, _pauseText } },
+            };
+            _pause.Click += (s, e) => { R.TogglePause(); Update(); };
+            _pausedLabel = new TextBlock { Text = "Paused", Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)), FontWeight = FontWeights.Bold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
             _stop = new Button
             {
                 Style = (Style)Application.Current.FindResource("Plain"), Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A)),
-                Padding = new Thickness(14, 0, 14, 0), Height = 32, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Stop and save (Ctrl+Shift+R)",
+                Padding = new Thickness(14, 0, 14, 0), Height = 32, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Stop and save (Ctrl+Shift+R from any app)",
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -79,6 +87,7 @@ namespace ScriptRecorder
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(_dot);
             row.Children.Add(_time);
+            row.Children.Add(_pausedLabel);
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             right.Children.Add(script);
             right.Children.Add(_pause);
@@ -87,7 +96,7 @@ namespace ScriptRecorder
             grid.Children.Add(row);
             grid.Children.Add(right);
 
-            _w.Content = new Border
+            _w.Content = _card = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x1E)), CornerRadius = new CornerRadius(26),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
@@ -113,7 +122,12 @@ namespace ScriptRecorder
             var t = R.Elapsed;
             _time.Text = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
             _pauseGlyph.Text = R.IsPaused ? "" : "";
-            _pause.ToolTip = R.IsPaused ? "Resume" : "Pause";
+            _pauseText.Text = R.IsPaused ? "Resume" : "Pause";
+            _pause.ToolTip = (R.IsPaused ? "Resume" : "Pause") + " recording (Ctrl+Shift+P from any app)";
+            _pause.Background = R.IsPaused ? new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58)) : new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
+            _pausedLabel.Visibility = R.IsPaused ? Visibility.Visible : Visibility.Collapsed;
+            _card.BorderBrush = R.IsPaused ? new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)) : new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
+            _card.BorderThickness = new Thickness(R.IsPaused ? 2 : 1);
             _dot.Fill = R.IsPaused ? new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)) : new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A));
             _pause.IsEnabled = _stop.IsEnabled = !R.IsBusy;
         }

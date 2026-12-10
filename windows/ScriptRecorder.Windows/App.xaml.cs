@@ -57,6 +57,12 @@ namespace ScriptRecorder
 
             SetUpTray();
             SetUpHotkey();
+            if (!Settings.Current.CameraOffByDefault13)
+            {
+                // The camera starts off; turn it on when you want the bubble.
+                Settings.Current.Camera = false;
+                Settings.Current.CameraOffByDefault13 = true;
+            }
             CameraBubble.Shared.Follow();
             RecorderService.Shared.Saved += path => SavedToast.Show(path);
 
@@ -156,6 +162,7 @@ namespace ScriptRecorder
         // MARK: - Ctrl+Shift+R from anywhere
 
         private const int HotkeyId = 0x5352;
+        private const int PauseHotkeyId = 0x5253;
 
         private void SetUpHotkey()
         {
@@ -169,6 +176,11 @@ namespace ScriptRecorder
                     _ = RecorderService.Shared.ToggleAsync();
                     handled = true;
                 }
+                else if (msg == Native.WM_HOTKEY && w.ToInt32() == PauseHotkeyId)
+                {
+                    RecorderService.Shared.TogglePause();
+                    handled = true;
+                }
                 else if ((uint)msg == showMsg)
                 {
                     ShowMain();
@@ -179,6 +191,10 @@ namespace ScriptRecorder
             if (!Native.RegisterHotKey(_hotkeyWindow.Handle, HotkeyId, Native.MOD_CONTROL | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x52 /* R */))
             {
                 Debug.WriteLine("Ctrl+Shift+R is used by another app.");
+            }
+            if (!Native.RegisterHotKey(_hotkeyWindow.Handle, PauseHotkeyId, Native.MOD_CONTROL | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x50 /* P */))
+            {
+                Debug.WriteLine("Ctrl+Shift+P is used by another app.");
             }
         }
 
@@ -209,7 +225,7 @@ namespace ScriptRecorder
             finally
             {
                 if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
-                if (_hotkeyWindow != null) { Native.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId); _hotkeyWindow.Dispose(); }
+                if (_hotkeyWindow != null) { Native.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId); Native.UnregisterHotKey(_hotkeyWindow.Handle, PauseHotkeyId); _hotkeyWindow.Dispose(); }
                 Shutdown(0);
             }
         }

@@ -166,6 +166,8 @@
                 </Grid>
             </Button>
 
+            <TextBlock Text="Works from any app: Ctrl+Shift+R start / stop · Ctrl+Shift+P pause / resume" Style="{StaticResource Dim}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,8,0,0" />
+
             <!-- Problems -->
             <Border x:Name="ProblemBox" Visibility="Collapsed" Margin="0,12,0,0" Padding="10" CornerRadius="10" Background="#26FF9F0A">
                 <Grid>
