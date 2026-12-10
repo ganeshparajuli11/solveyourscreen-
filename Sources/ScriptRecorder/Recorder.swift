@@ -67,7 +67,17 @@ final class Recorder: NSObject, ObservableObject {
 
     // MARK: - Lists of screens and windows
 
+    private var askedForScreenAccess = false
+
+    /// Message shown when screen recording isn't allowed (or macOS still has an old entry).
+    static let screenPermissionMessage = "Screen recording isn't allowed yet. In System Settings → Privacy & Security → Screen & System Audio Recording, turn on Script Recorder (if it's already on, select it, remove it with −, and add it again), then click Reopen."
+
     func refresh() async {
+        // Ask macOS once per launch. If access was never decided, this shows the system prompt.
+        if !CGPreflightScreenCaptureAccess() && !askedForScreenAccess {
+            askedForScreenAccess = true
+            _ = CGRequestScreenCaptureAccess()
+        }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let myPID = ProcessInfo.processInfo.processIdentifier
@@ -93,7 +103,7 @@ final class Recorder: NSObject, ObservableObject {
             }
         } catch {
             permissionProblem = .screen
-            errorMessage = "Allow screen recording for Script Recorder in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen the app."
+            errorMessage = Self.screenPermissionMessage
         }
     }
 
@@ -118,6 +128,16 @@ final class Recorder: NSObject, ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// macOS only applies a new Screen Recording permission after the app restarts.
+    func relaunch() {
+        let path = Bundle.main.bundlePath
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", path]
+        try? task.run()
+        NSApp.terminate(nil)
     }
 
     // MARK: - Area
@@ -256,7 +276,7 @@ final class Recorder: NSObject, ObservableObject {
         let ns = error as NSError
         if ns.domain == SCStreamErrorDomain, ns.code == SCStreamError.Code.userDeclined.rawValue {
             permissionProblem = .screen
-            errorMessage = "Allow screen recording for Script Recorder in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen the app."
+            errorMessage = Self.screenPermissionMessage
         } else {
             errorMessage = "Couldn't start recording: \(error.localizedDescription)"
         }

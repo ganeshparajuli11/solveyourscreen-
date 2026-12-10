@@ -180,8 +180,14 @@ struct ProblemRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if let permission = problem.permission {
-                Button("Open Settings") { recorder.openPrivacySettings(for: permission) }
-                    .controlSize(.small)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Button("Open Settings") { recorder.openPrivacySettings(for: permission) }
+                    if permission == .screen {
+                        Button("Reopen") { recorder.relaunch() }
+                            .help("Restart Script Recorder so macOS applies the permission")
+                    }
+                }
+                .controlSize(.small)
             }
             Button {
                 recorder.errorMessage = nil

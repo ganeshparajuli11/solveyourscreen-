@@ -1,4 +1,6 @@
-# Script Recorder 2.0
+# Script Recorder (solveyourscreen)
+
+**Download:** get `ScriptRecorder-2.1.dmg` from the [Releases page](https://github.com/ganeshparajuli11/solveyourscreen-/releases/latest). Requires macOS 15 or newer. Free and open source (MIT).
 
 A clean Mac screen recorder for demos and walkthroughs. While you record, you can read from a
 teleprompter **Script** and keep **Notes**. Neither ever appears in the video. A camera bubble
@@ -34,9 +36,11 @@ and eye tracking help you keep eye contact with your viewers.
 
 ## Install (from the DMG)
 
-1. Open `ScriptRecorder-2.0.dmg` and drag **Script Recorder** onto **Applications**.
+1. Open `ScriptRecorder-2.1.dmg` and drag **Script Recorder** onto **Applications**
+   (replace the old copy if asked).
 2. The first time only, right-click the app in Applications, choose **Open**, then **Open**.
-   (The app isn't notarized by Apple yet. See "Before publishing publicly" below.)
+   (The app isn't notarized by Apple yet. If macOS still blocks it, go to System Settings →
+   Privacy & Security and click **Open Anyway**.)
 
 ## Permissions
 
@@ -46,7 +50,26 @@ and eye tracking help you keep eye contact with your viewers.
 | Camera | camera bubble and eye tracking | when you turn either on |
 | Microphone | your voice | the first time you record with the mic on |
 
-If something is denied, the control bar shows a short message with an **Open Settings** button.
+If something is denied, the control bar shows a short message with **Open Settings** and
+**Reopen** buttons. macOS only applies a new Screen Recording permission after the app restarts,
+which is what **Reopen** does.
+
+### "I allowed it, but it keeps asking"
+
+Before 2.1 the app was signed differently on every build, so macOS saw each install as a new
+app. The old entry still showed as "on" but no longer matched the app. Version 2.1 is signed
+with a fixed certificate, so the permission sticks across updates. Fix it once:
+
+1. Open System Settings → Privacy & Security → Screen & System Audio Recording.
+2. Select every **Script Recorder** entry and remove it with **−**.
+3. Open Script Recorder, allow it when asked, and click **Reopen**.
+
+Or, in Terminal (this resets only this app's entries):
+
+```bash
+tccutil reset ScreenCapture local.scriptrecorder.app
+tccutil reset ScreenCapture io.github.ganeshparajuli11.scriptrecorder
+```
 
 ## How the script and notes stay out of the video
 
@@ -78,21 +101,28 @@ Project layout:
   classification), unit-tested in `Tests/GazeCoreTests/`.
 - `Tools/make-icon.swift`: draws the app icon (`Support/AppIcon.icns`).
 
-## Before publishing publicly
+## Signing
 
-The DMG made by `make-dmg.sh` is **ad-hoc signed**. That's fine on your own Mac, but on other
-people's Macs Gatekeeper will warn that the app is from an unidentified developer, and macOS
-may forget permissions after each update. To publish:
+macOS remembers permissions by the app's code signature, so `build-app.sh` signs with a
+certificate from your keychain (set `SIGN_IDENTITY` to choose one). If there's none, it falls
+back to ad-hoc signing, and then macOS asks for permissions again after every rebuild.
+
+A free self-signed certificate is enough for your own builds: open Keychain Access →
+Certificate Assistant → Create a Certificate…, give it a name such as
+`Script Recorder Self-Signed`, set Certificate Type to **Code Signing**, then build again.
+
+### Notarized releases (recommended)
+
+Release builds are self-signed, so Gatekeeper shows a warning the first time. For a
+warning-free download:
 
 1. Join the Apple Developer Program and create a **Developer ID Application** certificate.
-2. Change `CFBundleIdentifier` in `Support/Info.plist` to your own reverse-DNS ID
-   (for example `com.yourname.scriptrecorder`).
-3. Sign with the hardened runtime:
-   `codesign --force --deep --options runtime --sign "Developer ID Application: …" "build/Script Recorder.app"`
-4. Build the DMG, sign it as well, then **notarize** it
+2. Build with `SIGN_IDENTITY="Developer ID Application: …" ./make-dmg.sh`. This also turns on
+   the hardened runtime.
+3. Sign the DMG as well, then **notarize** it
    (`xcrun notarytool submit ScriptRecorder.dmg --keychain-profile … --wait`) and
    **staple** it (`xcrun stapler staple ScriptRecorder.dmg`).
-5. Add a privacy note saying that camera frames are processed on the device and never stored or uploaded.
+4. Add a privacy note saying that camera frames are processed on the device and never stored or uploaded.
 
 ## Known limits
 
@@ -103,3 +133,13 @@ may forget permissions after each update. To publish:
 - Eye tracking estimates gaze from head angle and pupil position with a normal webcam. It's
   good at "looking at the top of the screen vs. looking away", not pixel-precise gaze.
   Glasses that reflect light, and dim rooms, reduce accuracy. Calibrating helps.
+
+## Privacy
+
+Camera frames are used only for the bubble preview and, if you turn it on, on-device eye
+tracking. Nothing is uploaded, and nothing is collected or sent anywhere. Recordings are saved
+only to the folder you choose.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

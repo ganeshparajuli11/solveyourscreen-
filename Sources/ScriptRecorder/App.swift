@@ -8,6 +8,11 @@ struct ScriptRecorderApp: App {
     @StateObject private var settings = AppSettings.shared
     @StateObject private var camera = CameraController.shared
 
+    init() {
+        // Must run before any settings are read.
+        AppDelegate.migrateOldSettings()
+    }
+
     var body: some Scene {
         Window("Script Recorder", id: "main") {
             ControlBarView()
@@ -53,6 +58,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Makes the app show in the Dock even when started as a plain binary.
         NSApp.setActivationPolicy(.regular)
+    }
+
+    /// Versions before 2.1 used the bundle ID "local.scriptrecorder.app".
+    /// Bring the script, notes and settings over once.
+    static func migrateOldSettings() {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: "migratedFromLocalID"),
+              let old = UserDefaults(suiteName: "local.scriptrecorder.app")?.dictionaryRepresentation() else { return }
+        let keys = ["script", "notes", "fontSize", "speed", "autoScrollOnRecord", "placeUnderCameraOnOpen",
+                    "recordMicrophone", "recordSystemAudio", "countdownEnabled", "showCursor", "saveFolder",
+                    "cameraEnabled", "cameraDeviceID", "bubbleShape", "bubbleSize", "eyeTrackingEnabled",
+                    "eyePacingEnabled", "gazeCalibration", "bubbleX", "bubbleY"]
+        for key in keys where d.object(forKey: key) == nil {
+            if let value = old[key] { d.set(value, forKey: key) }
+        }
+        d.set(true, forKey: "migratedFromLocalID")
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
