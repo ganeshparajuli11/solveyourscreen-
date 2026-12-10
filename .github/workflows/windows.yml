@@ -40,7 +40,7 @@ jobs:
       - name: Publish app
         run: >
           dotnet publish windows/src/ScriptRecorder/ScriptRecorder.csproj -c Release -r win-x64
-          --self-contained true -p:Version=${{ steps.ver.outputs.version }} -o windows/publish
+          -p:Platform=x64 --self-contained true -p:Version=${{ steps.ver.outputs.version }} -o windows/publish
 
       - name: Bundle Visual C++ runtime next to the app
         run: |
