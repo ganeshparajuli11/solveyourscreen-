@@ -1,0 +1,24 @@
+name: Mac app
+
+on:
+  push:
+    branches: [main]
+    paths: ["Sources/**", "Tests/**", "Support/**", "Package.swift", "build-app.sh", "run-tests.sh", ".github/workflows/mac.yml"]
+  pull_request:
+    paths: ["Sources/**", "Tests/**", "Support/**", "Package.swift", "build-app.sh", "run-tests.sh", ".github/workflows/mac.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests
+        run: ./run-tests.sh
+
+      - name: Build the app
+        run: ./build-app.sh
