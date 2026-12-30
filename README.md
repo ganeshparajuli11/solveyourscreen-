@@ -138,8 +138,6 @@ warning-free download:
 
 ## Known limits
 
-- No pause/resume while recording. ScreenCaptureKit's file output has no pause, and doing it
-  properly means writing the file ourselves; that's planned for later.
 - In Window mode with the camera on, the recording is cropped to where the window was when
   recording started. If you move the window during the recording, the crop doesn't follow it.
 - Eye tracking estimates gaze from head angle and pupil position with a normal webcam. It's
